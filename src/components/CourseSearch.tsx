@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { ArrowIcon, SearchIcon } from "@/components/icons";
 
 type Item = { code: string; en: string; ar: string };
 
@@ -10,24 +11,30 @@ export default function CourseSearch({ items, lang, placeholder, noResults }: {
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const hits = query
-    ? items.filter((c) => c.code.toLowerCase().includes(query) || c.en.toLowerCase().includes(query) || c.ar.includes(q.trim())).slice(0, 8)
+    ? items.filter((c) => c.code.toLowerCase().includes(query) || c.en.toLowerCase().includes(query) || c.ar.includes(q.trim())).slice(0, 7)
     : [];
   return (
     <div className="relative">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder={placeholder}
-        className="w-full rounded-xl border bg-white px-4 py-3 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
-      />
+      <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-2xl shadow-brand-900/30 ring-1 ring-white/20 focus-within:ring-4 focus-within:ring-white/30">
+        <SearchIcon className="h-5 w-5 shrink-0 text-slate-400" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={placeholder}
+          className="w-full bg-transparent text-base text-slate-800 outline-none placeholder:text-slate-400"
+        />
+      </div>
       {query && (
-        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border bg-white shadow-lg">
+        <ul className="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 text-start shadow-2xl">
           {hits.length === 0 && <li className="px-4 py-3 text-slate-500">{noResults}</li>}
           {hits.map((c) => (
             <li key={c.code}>
-              <Link href={`/${lang}/course/${c.code}`} className="flex justify-between gap-4 px-4 py-2 hover:bg-indigo-50">
-                <span>{lang === "ar" ? c.ar : c.en}</span>
-                <span dir="ltr" className="font-mono text-sm text-slate-500">{c.code}</span>
+              <Link href={`/${lang}/course/${c.code}`} className="group flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-slate-700 hover:bg-brand-50">
+                <span className="flex items-center gap-3">
+                  <span dir="ltr" className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 group-hover:bg-white">{c.code}</span>
+                  <span className="font-medium">{lang === "ar" ? c.ar : c.en}</span>
+                </span>
+                <ArrowIcon className="h-4 w-4 text-slate-300 group-hover:text-brand-600" />
               </Link>
             </li>
           ))}

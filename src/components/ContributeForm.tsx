@@ -16,33 +16,33 @@ export async function uploadPdf(folder: string, file: File) {
 }
 
 export function ResourceFields({ t, courses, defaultCourse }: { t: Dict; courses: CourseOption[]; defaultCourse?: string }) {
-  const input = "w-full rounded-lg border bg-white px-3 py-2";
+  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
   return (
     <>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.course}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.course}</span>
         <select name="course" required defaultValue={defaultCourse ?? ""} className={input}>
           <option value="" disabled>{t.chooseCourse}</option>
           {courses.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
         </select>
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.kind}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.kind}</span>
         <select name="kind" required className={input}>
           {kinds.map((k) => <option key={k} value={k}>{t.kindLabels[k]}</option>)}
         </select>
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.title}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.title}</span>
         <input name="title" required minLength={2} maxLength={200} className={input} />
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.description}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.description}</span>
         <textarea name="description" maxLength={1000} rows={2} className={input} />
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.pdfFile}</span>
-        <input name="file" type="file" accept="application/pdf" required className={input} />
+        <span className="text-sm font-semibold text-slate-700">{t.pdfFile}</span>
+        <input name="file" type="file" accept="application/pdf" required className={`${input} file:me-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700 hover:file:bg-brand-100`} />
       </label>
     </>
   );
@@ -88,21 +88,21 @@ export default function ContributeForm({ t, courses }: { t: Dict; courses: Cours
     }
   }
 
-  if (state === "done") return <p className="rounded-lg bg-green-50 p-4 text-green-800">{t.thanks}</p>;
-  const input = "w-full rounded-lg border bg-white px-3 py-2";
+  if (state === "done") return <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center font-medium text-emerald-800">{t.thanks}</p>;
+  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="card space-y-4 p-6 sm:p-8">
       <ResourceFields t={t} courses={courses} defaultCourse={params.get("course") ?? undefined} />
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.yourName}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.yourName}</span>
         <input name="name" maxLength={100} className={input} />
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.yourEmail}</span>
+        <span className="text-sm font-semibold text-slate-700">{t.yourEmail}</span>
         <input name="email" type="email" maxLength={200} className={input} />
       </label>
       {state === "error" && <p className="text-red-700">{t.error}</p>}
-      <button disabled={state === "sending"} className="rounded-lg bg-indigo-600 px-5 py-2 text-white disabled:opacity-50">
+      <button disabled={state === "sending"} className="w-full rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
         {state === "sending" ? t.sending : t.submit}
       </button>
     </form>

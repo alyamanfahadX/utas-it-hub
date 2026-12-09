@@ -18,22 +18,22 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   const course = getCourse(f.course_code);
   const url = fileUrl(f.file_path);
   return (
-    <div className="space-y-4">
-      <Link href={`/${lang}/course/${f.course_code}`} className="text-sm text-indigo-700">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+      <Link href={`/${lang}/course/${f.course_code}`} className="text-sm font-medium text-brand-600 hover:underline">
         ← {course ? (lang === "ar" ? course.ar : course.en) : f.course_code}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">{f.title}</h1>
-        <a href={`${url}?download=`} className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">{t.download}</a>
+        <h1 className="text-2xl font-bold text-slate-900">{f.title}</h1>
+        <a href={`${url}?download=`} className="rounded-xl bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700">{t.download}</a>
       </div>
-      <iframe src={url} title={f.title} className="h-[80vh] w-full rounded-xl border bg-white" />
+      <iframe src={url} title={f.title} className="card h-[80vh] w-full" />
     </div>
   );
 }
 
 export default function FilePage({ params }: PageProps<"/[lang]/file/[id]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">...</p>}>
+    <Suspense fallback={<div className="mx-auto mt-8 h-[80vh] max-w-6xl animate-pulse rounded-2xl bg-slate-100" />}>
       <Viewer params={params} />
     </Suspense>
   );
