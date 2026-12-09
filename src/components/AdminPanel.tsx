@@ -26,7 +26,7 @@ export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOpt
     <div className="space-y-10">
       <div className="flex items-center justify-between">
         <span className="text-sm text-slate-500">{session.user.email}</span>
-        <button onClick={() => supabase.auth.signOut()} className="rounded border px-3 py-1 text-sm">{t.logout}</button>
+        <button onClick={() => supabase.auth.signOut()} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{t.logout}</button>
       </div>
       {isTeam === false && <p className="text-red-700">{t.notTeam}</p>}
       {isTeam && (
@@ -50,13 +50,13 @@ function Login({ t }: { t: Dict }) {
     });
     setError(Boolean(error));
   }
-  const input = "w-full rounded-lg border bg-white px-3 py-2";
+  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-sm space-y-3">
+    <form onSubmit={onSubmit} className="card mx-auto max-w-sm space-y-3 p-6">
       <input name="email" type="email" required placeholder={t.email} className={input} />
       <input name="password" type="password" required placeholder={t.password} className={input} />
       {error && <p className="text-red-700">{t.error}</p>}
-      <button className="w-full rounded-lg bg-indigo-600 py-2 text-white">{t.login}</button>
+      <button className="w-full rounded-xl bg-brand-600 py-3 font-semibold text-white hover:bg-brand-700">{t.login}</button>
     </form>
   );
 }
@@ -85,7 +85,7 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
       <h2 className="text-xl font-semibold">{t.pending} ({items.length})</h2>
       {items.length === 0 && <p className="text-slate-500">{t.noPending}</p>}
       {items.map((r) => (
-        <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
+        <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <div className="font-medium">{r.title}</div>
             <div className="text-sm text-slate-500">
@@ -94,9 +94,9 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
             </div>
           </div>
           <div className="flex gap-2">
-            <a href={fileUrl(r.file_path)} target="_blank" rel="noreferrer" className="rounded border px-3 py-1 text-sm">{t.view}</a>
-            <button onClick={() => review(r, "approved")} className="rounded bg-green-600 px-3 py-1 text-sm text-white">{t.approve}</button>
-            <button onClick={() => review(r, "rejected")} className="rounded bg-red-600 px-3 py-1 text-sm text-white">{t.reject}</button>
+            <a href={fileUrl(r.file_path)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{t.view}</a>
+            <button onClick={() => review(r, "approved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">{t.approve}</button>
+            <button onClick={() => review(r, "rejected")} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700">{t.reject}</button>
           </div>
         </div>
       ))}
@@ -127,11 +127,11 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
   return (
     <section className="space-y-3">
       <h2 className="text-xl font-semibold">{t.upload}</h2>
-      <form onSubmit={onSubmit} className="max-w-xl space-y-4">
+      <form onSubmit={onSubmit} className="card max-w-xl space-y-4 p-6">
         <ResourceFields t={t} courses={courses} />
         {state === "done" && <p className="text-green-700">{t.uploaded}</p>}
         {state === "error" && <p className="text-red-700">{t.error}</p>}
-        <button disabled={state === "sending"} className="rounded-lg bg-indigo-600 px-5 py-2 text-white disabled:opacity-50">
+        <button disabled={state === "sending"} className="w-full rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
           {state === "sending" ? t.sending : t.upload}
         </button>
       </form>

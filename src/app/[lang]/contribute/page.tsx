@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ContributeForm from "@/components/ContributeForm";
+import PageHeader from "@/components/PageHeader";
 import { courses } from "@/lib/catalog";
 import { getDict, isLocale } from "@/lib/i18n";
 
@@ -10,12 +11,16 @@ export default async function ContributePage({ params }: PageProps<"/[lang]/cont
   const t = getDict(lang);
   const options = courses.map((c) => ({ code: c.code, label: lang === "ar" ? c.ar : c.en }));
   return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <h1 className="text-2xl font-bold">{t.contribute}</h1>
-      <p className="text-slate-600">{t.contributeIntro}</p>
-      <Suspense>
-        <ContributeForm t={t} courses={options} />
-      </Suspense>
-    </div>
+    <>
+      <PageHeader back={`/${lang}`} backLabel={t.back}>
+        <h1 className="text-3xl font-bold text-white sm:text-4xl">{t.contribute}</h1>
+        <p className="mt-2 max-w-2xl text-brand-100">{t.contributeIntro}</p>
+      </PageHeader>
+      <div className="relative z-10 mx-auto -mt-6 max-w-2xl px-4 pb-16 sm:px-6">
+        <Suspense>
+          <ContributeForm t={t} courses={options} />
+        </Suspense>
+      </div>
+    </>
   );
 }

@@ -11,8 +11,8 @@ export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) 
   const t = getDict(lang);
   const options = courses.map((c) => ({ code: c.code, label: lang === "ar" ? c.ar : c.en }));
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t.admin}</h1>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+      <h1 className="text-3xl font-bold text-slate-900">{t.admin}</h1>
       <AdminPanel t={t} courses={options} />
     </div>
   );

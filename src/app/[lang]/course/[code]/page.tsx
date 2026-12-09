@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import CourseFiles from "@/components/CourseFiles";
 import { notFound } from "next/navigation";
+import CourseFiles, { CourseFilesSkeleton } from "@/components/CourseFiles";
+import PageHeader from "@/components/PageHeader";
+import { UploadIcon } from "@/components/icons";
 import { courses, getCourse, getTrack } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
@@ -14,50 +16,53 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
   const course = getCourse(code);
   if (!isLocale(lang) || !course) notFound();
   const t = getDict(lang);
-  const name = (c: string) => {
-    const p = getCourse(c);
-    return p ? (lang === "ar" ? p.ar : p.en) : c;
-  };
+  const firstTrack = course.offerings[0].track;
   return (
-    <div className="space-y-8">
-      <div>
-        <Link href={`/${lang}`} className="text-sm text-indigo-700">← {t.back}</Link>
-        <h1 className="mt-2 text-2xl font-bold">{lang === "ar" ? course.ar : course.en}</h1>
-        <p dir="ltr" className={`font-mono text-slate-500 ${lang === "ar" ? "text-right" : ""}`}>{course.code}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+    <>
+      <PageHeader back={`/${lang}/track/${firstTrack}`} backLabel={lang === "ar" ? getTrack(firstTrack)!.ar : getTrack(firstTrack)!.en}>
+        <span dir="ltr" className="inline-block rounded-lg bg-white/15 px-3 py-1 font-mono text-sm font-medium text-white">{course.code}</span>
+        <h1 className="mt-3 text-3xl font-bold text-white sm:text-4xl">{lang === "ar" ? course.ar : course.en}</h1>
+        {lang === "ar" && <p className="mt-1 text-brand-100"><span dir="ltr">{course.en}</span></p>}
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           {[...new Set(course.offerings.map((o) => o.track))].map((s) => {
             const tr = getTrack(s)!;
             return (
-              <Link key={s} href={`/${lang}/track/${s}`} className="rounded-full bg-indigo-50 px-3 py-1 text-xs text-indigo-700">
+              <Link key={s} href={`/${lang}/track/${s}`} className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs text-white hover:bg-white/20">
                 {lang === "ar" ? tr.ar : tr.en}
               </Link>
             );
           })}
         </div>
-        <p className="mt-4 text-sm text-slate-600">
-          {t.prerequisites}:{" "}
-          {course.prerequisites.length === 0
-            ? t.none
-            : course.prerequisites.map((p, i) => {
-                const codes = p.split(" or ");
-                return (
-                  <span key={p}>
-                    {i > 0 && "، "}
-                    {codes.map((c, j) => (
-                      <span key={c}>
-                        {j > 0 && (lang === "ar" ? " أو " : " or ")}
-                        {getCourse(c) ? <Link className="text-indigo-700 underline" href={`/${lang}/course/${c}`}>{name(c)}</Link> : c}
-                      </span>
-                    ))}
-                  </span>
-                );
-              })}
-        </p>
+        {course.prerequisites.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-sm text-brand-100">
+            <span>{t.prerequisites}:</span>
+            {course.prerequisites.flatMap((p) => p.split(" or ")).map((c) => {
+              const pre = getCourse(c);
+              return pre ? (
+                <Link key={c} href={`/${lang}/course/${c}`} className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50">
+                  {lang === "ar" ? pre.ar : pre.en}
+                </Link>
+              ) : (
+                <span key={c} dir="ltr" className="font-mono text-xs">{c}</span>
+              );
+            })}
+          </div>
+        )}
+      </PageHeader>
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-6">
+        <Suspense fallback={<CourseFilesSkeleton />}>
+          <CourseFiles code={course.code} lang={lang} t={t} />
+        </Suspense>
+        <div className="card flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
+          <div>
+            <div className="font-bold text-slate-900">{t.ctaTitle}</div>
+            <div className="text-sm text-slate-500">{t.ctaText}</div>
+          </div>
+          <Link href={`/${lang}/contribute?course=${course.code}`} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 font-semibold text-white transition hover:bg-brand-700">
+            <UploadIcon className="h-5 w-5" />{t.contribute}
+          </Link>
+        </div>
       </div>
-      <Suspense fallback={<p className="text-slate-500">{t.loading}</p>}>
-        <CourseFiles code={course.code} lang={lang} t={t} />
-      </Suspense>
-      <Link href={`/${lang}/contribute?course=${course.code}`} className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">{t.contribute}</Link>
-    </div>
+    </>
   );
 }
