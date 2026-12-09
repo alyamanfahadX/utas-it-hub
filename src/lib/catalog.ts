@@ -1,0 +1,58 @@
+import raw from "@/data/courses.json";
+
+type Row = {
+  code: string; title_en: string; title_ar: string; year: number;
+  level: string; semester: number | string; track: string;
+  category: string; prerequisites: string;
+};
+
+export type Track = { slug: string; en: string; ar: string; source: string };
+
+// Add new majors/tracks here; the rest of the site follows.
+export const tracks: Track[] = [
+  { slug: "common", en: "Common Year", ar: "السنة المشتركة", source: "Common" },
+  { slug: "software-engineering", en: "Software Engineering", ar: "هندسة البرمجيات", source: "Software Engineering" },
+  { slug: "information-systems", en: "Information Systems", ar: "نظم المعلومات", source: "Information Systems" },
+  { slug: "cyber-security", en: "Cyber & Information Security", ar: "الأمن السيبراني وأمن المعلومات", source: "Cyber & Information Security" },
+  { slug: "data-science-ai", en: "Data Science & AI", ar: "علم البيانات والذكاء الاصطناعي", source: "Data Science & AI" },
+  { slug: "network-computing", en: "Network Computing", ar: "حوسبة الشبكات", source: "Network Computing" },
+];
+
+export type Course = {
+  code: string; en: string; ar: string; category: string;
+  prerequisites: string[];
+  offerings: { track: string; year: number; semester: number | null }[];
+};
+
+const rows = raw as Row[];
+const map = new Map<string, Course>();
+for (const r of rows) {
+  const slug = tracks.find((t) => t.source === r.track)!.slug;
+  let c = map.get(r.code);
+  if (!c) {
+    c = {
+      code: r.code, en: r.title_en, ar: r.title_ar, category: r.category,
+      prerequisites: r.prerequisites === "-" ? [] : r.prerequisites.split(/;\s*/),
+      offerings: [],
+    };
+    map.set(r.code, c);
+  }
+  c.offerings.push({ track: slug, year: r.year, semester: typeof r.semester === "number" ? r.semester : null });
+}
+export const courses = [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
+export const getCourse = (code: string) => map.get(code.toUpperCase());
+export const getTrack = (slug: string) => tracks.find((t) => t.slug === slug);
+
+export function coursesByYear(trackSlug: string) {
+  const out = new Map<number, Map<number | null, Course[]>>();
+  for (const c of courses)
+    for (const o of c.offerings)
+      if (o.track === trackSlug) {
+        const y = out.get(o.year) ?? new Map();
+        y.set(o.semester, [...(y.get(o.semester) ?? []), c]);
+        out.set(o.year, y);
+      }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]);
+}
+export const trackCount = (slug: string) =>
+  courses.filter((c) => c.offerings.some((o) => o.track === slug)).length;
