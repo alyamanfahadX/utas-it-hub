@@ -24,7 +24,10 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <header className="border-b bg-white">
           <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
             <Link href={`/${lang}`} className="text-lg font-bold text-indigo-700">{t.siteName}</Link>
-            <Link href={`/${other}`} className="rounded-md border px-3 py-1 text-sm hover:bg-slate-100">{t.switchLang}</Link>
+            <div className="flex items-center gap-3">
+              <Link href={`/${lang}/contribute`} className="text-sm text-indigo-700 hover:underline">{t.contribute}</Link>
+              <Link href={`/${other}`} className="rounded-md border px-3 py-1 text-sm hover:bg-slate-100">{t.switchLang}</Link>
+            </div>
           </nav>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>

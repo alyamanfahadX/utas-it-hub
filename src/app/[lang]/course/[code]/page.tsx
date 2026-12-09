@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import CourseFiles from "@/components/CourseFiles";
 import { notFound } from "next/navigation";
 import { courses, getCourse, getTrack } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
@@ -16,7 +18,6 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
     const p = getCourse(c);
     return p ? (lang === "ar" ? p.ar : p.en) : c;
   };
-  const sections = [t.slides, t.summaries, t.questions];
   return (
     <div className="space-y-8">
       <div>
@@ -53,14 +54,10 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
               })}
         </p>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {sections.map((s) => (
-          <section key={s} className="rounded-xl border bg-white p-5">
-            <h2 className="mb-2 font-semibold">{s}</h2>
-            <p className="text-sm text-slate-500">{t.empty}</p>
-          </section>
-        ))}
-      </div>
+      <Suspense fallback={<p className="text-slate-500">{t.loading}</p>}>
+        <CourseFiles code={course.code} lang={lang} t={t} />
+      </Suspense>
+      <Link href={`/${lang}/contribute?course=${course.code}`} className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">{t.contribute}</Link>
     </div>
   );
 }
