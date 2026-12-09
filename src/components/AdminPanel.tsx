@@ -1,0 +1,140 @@
+"use client";
+import type { Session } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState } from "react";
+import { ResourceFields, readFields, uploadPdf, type CourseOption } from "@/components/ContributeForm";
+import { fileUrl, supabase, type Resource } from "@/lib/supabase";
+import type { Dict } from "@/lib/i18n";
+
+export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOption[] }) {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [isTeam, setIsTeam] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    supabase.rpc("is_team_member").then(({ data }) => setIsTeam(Boolean(data)));
+  }, [session]);
+
+  if (session === undefined) return <p>{t.loading}</p>;
+  if (!session) return <Login t={t} />;
+  return (
+    <div className="space-y-10">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-slate-500">{session.user.email}</span>
+        <button onClick={() => supabase.auth.signOut()} className="rounded border px-3 py-1 text-sm">{t.logout}</button>
+      </div>
+      {isTeam === false && <p className="text-red-700">{t.notTeam}</p>}
+      {isTeam && (
+        <>
+          <PendingQueue t={t} userId={session.user.id} />
+          <TeamUpload t={t} courses={courses} userId={session.user.id} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Login({ t }: { t: Dict }) {
+  const [error, setError] = useState(false);
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: String(f.get("email")),
+      password: String(f.get("password")),
+    });
+    setError(Boolean(error));
+  }
+  const input = "w-full rounded-lg border bg-white px-3 py-2";
+  return (
+    <form onSubmit={onSubmit} className="mx-auto max-w-sm space-y-3">
+      <input name="email" type="email" required placeholder={t.email} className={input} />
+      <input name="password" type="password" required placeholder={t.password} className={input} />
+      {error && <p className="text-red-700">{t.error}</p>}
+      <button className="w-full rounded-lg bg-indigo-600 py-2 text-white">{t.login}</button>
+    </form>
+  );
+}
+
+function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
+  const [items, setItems] = useState<Resource[]>([]);
+  const [version, setVersion] = useState(0);
+  const load = useCallback(() => setVersion((v) => v + 1), []);
+  useEffect(() => {
+    let active = true;
+    supabase.from("resources").select("*").eq("status", "pending").order("created_at")
+      .then(({ data }) => { if (active) setItems((data ?? []) as Resource[]); });
+    return () => { active = false; };
+  }, [version]);
+
+  async function review(r: Resource, status: "approved" | "rejected") {
+    await supabase.from("resources")
+      .update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() })
+      .eq("id", r.id);
+    if (status === "rejected") await supabase.storage.from("resources").remove([r.file_path]);
+    load();
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold">{t.pending} ({items.length})</h2>
+      {items.length === 0 && <p className="text-slate-500">{t.noPending}</p>}
+      {items.map((r) => (
+        <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
+          <div>
+            <div className="font-medium">{r.title}</div>
+            <div className="text-sm text-slate-500">
+              <span dir="ltr">{r.course_code}</span> · {t.kindLabels[r.kind]}
+              {(r.submitted_by_name || r.submitted_by_email) && ` · ${t.from}: ${r.submitted_by_name ?? ""} ${r.submitted_by_email ?? ""}`}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <a href={fileUrl(r.file_path)} target="_blank" rel="noreferrer" className="rounded border px-3 py-1 text-sm">{t.view}</a>
+            <button onClick={() => review(r, "approved")} className="rounded bg-green-600 px-3 py-1 text-sm text-white">{t.approve}</button>
+            <button onClick={() => review(r, "rejected")} className="rounded bg-red-600 px-3 py-1 text-sm text-white">{t.reject}</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; userId: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    setState("sending");
+    try {
+      const { file, row } = readFields(new FormData(formEl));
+      const file_path = await uploadPdf(`files/${row.course_code}`, file);
+      const { error } = await supabase.from("resources").insert({
+        ...row, file_path, status: "approved", uploaded_by: userId,
+        reviewed_by: userId, reviewed_at: new Date().toISOString(),
+      });
+      if (error) throw error;
+      formEl.reset();
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  }
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold">{t.upload}</h2>
+      <form onSubmit={onSubmit} className="max-w-xl space-y-4">
+        <ResourceFields t={t} courses={courses} />
+        {state === "done" && <p className="text-green-700">{t.uploaded}</p>}
+        {state === "error" && <p className="text-red-700">{t.error}</p>}
+        <button disabled={state === "sending"} className="rounded-lg bg-indigo-600 px-5 py-2 text-white disabled:opacity-50">
+          {state === "sending" ? t.sending : t.upload}
+        </button>
+      </form>
+    </section>
+  );
+}

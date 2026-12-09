@@ -14,6 +14,18 @@ npm run dev   # http://localhost:3000 → /ar
 - `src/lib/i18n.ts`: نصوص الواجهة بالعربي والإنجليزي.
 - `src/app/[lang]/...`: الصفحات (الرئيسية، المسار، المادة).
 
-## القادم
-- Supabase لقاعدة البيانات وتخزين الملفات ودخول الفريق.
-- لوحة تحكم للفريق، ثم صفحة مساهمة الطلاب.
+## إعداد Supabase (مرة وحدة)
+1. افتح SQL Editor في Supabase، والصق محتوى `supabase/migrations/20261209000000_resources.sql` واضغط Run.
+2. من Authentication ← Users ← Add user، أنشئ حساب لكل عضو في الفريق (إيميل وكلمة سر).
+3. في SQL Editor أضف العضو للفريق:
+   ```sql
+   insert into team_members (user_id, display_name)
+   select id, 'الاسم' from auth.users where email = 'member@example.com';
+   ```
+4. لوحة الفريق على `/ar/admin`.
+
+## الصفحات
+- `/ar` الرئيسية، `/ar/track/<slug>` المسار، `/ar/course/<code>` المادة وملفاتها.
+- `/ar/file/<id>` عرض PDF داخل الموقع مع زر تحميل.
+- `/ar/contribute` مساهمة الطلاب (بدون تسجيل، تروح للمراجعة).
+- `/ar/admin` لوحة الفريق: مراجعة المساهمات ورفع ملفات مباشرة.
