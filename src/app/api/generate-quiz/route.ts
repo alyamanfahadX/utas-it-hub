@@ -11,7 +11,7 @@ export const maxDuration = 300;
 // Provider: DeepSeek when DEEPSEEK_API_KEY is set, otherwise Claude (ANTHROPIC_API_KEY).
 // QUIZ_MODEL overrides the model (for example claude-haiku-5-5 or deepseek-flash).
 const USE_DEEPSEEK = Boolean(process.env.DEEPSEEK_API_KEY);
-const MODEL = process.env.QUIZ_MODEL || (USE_DEEPSEEK ? "deepseek-v4-pro" : "claude-opus-5-5");
+const MODEL = process.env.QUIZ_MODEL || (USE_DEEPSEEK ? "deepseek-flash" : "claude-opus-5-5");
 const MAX_PDF_BYTES = 24 * 1024 * 1024; // base64 must stay under the 32 MB request limit
 const MAX_TEXT_CHARS = 400_000;
 
