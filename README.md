@@ -31,3 +31,10 @@ npm run dev   # http://localhost:3000 → /ar
 - `/ar/quiz/<id>` حل اختبار MCQ سؤال سؤال مع النتيجة والشرح.
 - `/ar/contribute` مساهمة الطلاب بملف (بدون تسجيل، تروح للمراجعة). الاختبارات ينشئها الفريق فقط من لوحة التحكم.
 - `/ar/admin` لوحة الفريق: مراجعة المساهمات ورفع ملفات مباشرة.
+
+## AI quiz generation
+
+Team members can generate quiz questions from an uploaded file (PDF, pptx, docx, images) in the team dashboard.
+The server route `src/app/api/generate-quiz/route.ts` checks team membership, sends the file to Claude and returns
+draft questions for review. It needs `ANTHROPIC_API_KEY` in the Vercel environment variables.
+Optional: `QUIZ_MODEL` (default `claude-opus-5-5`).
