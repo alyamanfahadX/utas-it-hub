@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { createClient } from "@supabase/supabase-js";
-import { extractText } from "unpdf";
+import { extractImages, extractText, getDocumentProxy } from "unpdf";
 import { officeText } from "@/lib/officeText";
 import { extOf, fileUrl, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, type Resource } from "@/lib/supabase";
 
@@ -75,15 +75,21 @@ export async function POST(request: Request) {
   const isImage = ["png", "jpg", "jpeg", "webp"].includes(ext);
   const media = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   let text: string | null = null;
+  let pageImages: string[] = [];
   if (!isImage && !(ext === "pdf" && !USE_DEEPSEEK)) {
     try {
-      if (ext === "pdf") text = (await extractText(bytes, { mergePages: true })).text;
+      if (ext === "pdf") text = (await extractText(bytes.slice(), { mergePages: true })).text;
       else text = ext === "txt" ? new TextDecoder().decode(bytes) : officeText(bytes, ext);
     } catch {
       text = null;
     }
-    if (!text?.trim()) return fail(ext === "pdf" ? "scanned_pdf" : "unsupported", 415);
-    text = `<file name="${resource.file_name ?? resource.title}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>`;
+    // A scanned PDF has (almost) no text: send its page images to DeepSeek instead.
+    if (ext === "pdf" && (text?.replace(/\s/g, "").length ?? 0) < 200) {
+      pageImages = await scannedPages(bytes.slice());
+      if (pageImages.length) text = null;
+    }
+    if (!text?.trim() && !pageImages.length) return fail(ext === "pdf" ? "scanned_pdf" : "unsupported", 415);
+    if (text) text = `<file name="${resource.file_name ?? resource.title}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>`;
   }
   if (ext === "pdf" && !USE_DEEPSEEK && bytes.byteLength > MAX_PDF_BYTES) return fail("too_large", 413);
   const b64 = () => Buffer.from(bytes).toString("base64");
@@ -101,7 +107,7 @@ Write ${count} questions that test understanding of the most important ideas in 
   try {
     let raw: string;
     if (USE_DEEPSEEK) {
-      raw = await askDeepSeek(prompt, text, isImage ? `data:${media};base64,${b64()}` : null);
+      raw = await askDeepSeek(prompt, text, isImage ? [`data:${media};base64,${b64()}`] : pageImages);
     } else {
       const source: BetaContentBlockParam = isImage
         ? { type: "image", source: { type: "base64", media_type: media, data: b64() } }
@@ -130,6 +136,31 @@ Write ${count} questions that test understanding of the most important ideas in 
   }
 }
 
+const MAX_SCAN_PAGES = 20;
+const MAX_SCAN_BYTES = 15 * 1024 * 1024;
+
+/** The largest image on each of the first pages of a scanned PDF, as PNG data URLs. */
+async function scannedPages(bytes: Uint8Array): Promise<string[]> {
+  try {
+    const pdf = await getDocumentProxy(bytes);
+    const urls: string[] = [];
+    let total = 0;
+    for (let page = 1; page <= Math.min(pdf.numPages, MAX_SCAN_PAGES); page++) {
+      const images = await extractImages(pdf, page, { format: "png" });
+      const largest = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      if (!largest || largest.width * largest.height < 200 * 200) continue;
+      const url = `data:image/png;base64,${Buffer.from(largest.data).toString("base64")}`;
+      if (total + url.length > MAX_SCAN_BYTES) break;
+      total += url.length;
+      urls.push(url);
+    }
+    return urls;
+  } catch (err) {
+    console.error("scanned pdf images failed", err);
+    return [];
+  }
+}
+
 class AiError extends Error {
   constructor(public code: string) { super(code); }
 }
@@ -151,11 +182,11 @@ async function askClaude(prompt: string, source: BetaContentBlockParam): Promise
 }
 
 // DeepSeek uses the OpenAI chat format: https://api-docs.deepseek.com/api/create-chat-completion
-async function askDeepSeek(prompt: string, text: string | null, imageDataUrl: string | null): Promise<string> {
+async function askDeepSeek(prompt: string, text: string | null, imageDataUrls: string[]): Promise<string> {
   const jsonRule = `Reply with JSON only, in this shape:
 {"title": string, "questions": [{"question": string, "options": [4 strings], "correct_index": 0-3, "explanation": string}]}`;
   const content = [
-    ...(imageDataUrl ? [{ type: "image_url", image_url: { url: imageDataUrl, detail: "high" } }] : []),
+    ...imageDataUrls.map((url) => ({ type: "image_url", image_url: { url, detail: "high" } })),
     { type: "text", text: `${text ?? ""}\n\n${prompt}\n\n${jsonRule}` },
   ];
   const res = await fetch("https://api.deepseek.com/chat/completions", {
