@@ -1,14 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { createClient } from "@supabase/supabase-js";
+import { extractText } from "unpdf";
 import { officeText } from "@/lib/officeText";
 import { extOf, fileUrl, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, type Resource } from "@/lib/supabase";
 
 // Generating a quiz from a long file can take a minute or two.
 export const maxDuration = 300;
 
-// Opus gives the most accurate questions; set QUIZ_MODEL in Vercel to switch (for example claude-haiku-5-5).
-const MODEL = process.env.QUIZ_MODEL || "claude-opus-5-5";
+// Provider: DeepSeek when DEEPSEEK_API_KEY is set, otherwise Claude (ANTHROPIC_API_KEY).
+// QUIZ_MODEL overrides the model (for example claude-haiku-5-5 or deepseek-flash).
+const USE_DEEPSEEK = Boolean(process.env.DEEPSEEK_API_KEY);
+const MODEL = process.env.QUIZ_MODEL || (USE_DEEPSEEK ? "deepseek-v4-pro" : "claude-opus-5-5");
 const MAX_PDF_BYTES = 24 * 1024 * 1024; // base64 must stay under the 32 MB request limit
 const MAX_TEXT_CHARS = 400_000;
 
@@ -43,7 +46,7 @@ type Generated = {
 const fail = (code: string, status: number) => Response.json({ error: code }, { status });
 
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return fail("no_key", 503);
+  if (!USE_DEEPSEEK && !process.env.ANTHROPIC_API_KEY) return fail("no_key", 503);
 
   // Only signed-in team members may spend AI credits.
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -69,23 +72,21 @@ export async function POST(request: Request) {
   const bytes = new Uint8Array(await fileRes.arrayBuffer());
   const ext = extOf(resource.file_name ?? resource.file_path);
 
-  let source: BetaContentBlockParam;
-  if (ext === "pdf") {
-    if (bytes.byteLength > MAX_PDF_BYTES) return fail("too_large", 413);
-    source = { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(bytes).toString("base64") } };
-  } else if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
-    const media = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-    source = { type: "image", source: { type: "base64", media_type: media, data: Buffer.from(bytes).toString("base64") } };
-  } else {
-    let text: string | null = null;
+  const isImage = ["png", "jpg", "jpeg", "webp"].includes(ext);
+  const media = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  let text: string | null = null;
+  if (!isImage && !(ext === "pdf" && !USE_DEEPSEEK)) {
     try {
-      text = ext === "txt" ? new TextDecoder().decode(bytes) : officeText(bytes, ext);
+      if (ext === "pdf") text = (await extractText(bytes, { mergePages: true })).text;
+      else text = ext === "txt" ? new TextDecoder().decode(bytes) : officeText(bytes, ext);
     } catch {
       text = null;
     }
-    if (!text?.trim()) return fail("unsupported", 415);
-    source = { type: "text", text: `<file name="${resource.file_name ?? resource.title}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>` };
+    if (!text?.trim()) return fail(ext === "pdf" ? "scanned_pdf" : "unsupported", 415);
+    text = `<file name="${resource.file_name ?? resource.title}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>`;
   }
+  if (ext === "pdf" && !USE_DEEPSEEK && bytes.byteLength > MAX_PDF_BYTES) return fail("too_large", 413);
+  const b64 = () => Buffer.from(bytes).toString("base64");
 
   const prompt = `You write multiple-choice practice quizzes for university IT students at UTAS (Oman).
 Course: ${resource.course_code}. File: "${resource.title}".
@@ -97,36 +98,86 @@ Write ${count} questions that test understanding of the most important ideas in 
 - The explanation says briefly why the correct answer is right.
 - Write the title, questions, options and explanations in ${language ?? "the same language as the file"}. Keep technical terms (like TCP, SQL, class) in English when that is how the course uses them.`;
 
-  const client = new Anthropic();
   try {
-    const message = await client.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: 32000,
-        ...(MODEL.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-        output_config: { effort: "medium", format: { type: "json_schema", schema } },
-        messages: [{ role: "user", content: [source, { type: "text", text: prompt }] }],
-      })
-      .finalMessage();
-
-    if (message.stop_reason === "refusal") return fail("refused", 422);
-    if (message.stop_reason === "max_tokens") return fail("too_long", 422);
-    const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const out = JSON.parse(text) as Generated;
-    const questions = out.questions
+    let raw: string;
+    if (USE_DEEPSEEK) {
+      raw = await askDeepSeek(prompt, text, isImage ? `data:${media};base64,${b64()}` : null);
+    } else {
+      const source: BetaContentBlockParam = isImage
+        ? { type: "image", source: { type: "base64", media_type: media, data: b64() } }
+        : ext === "pdf"
+          ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64() } }
+          : { type: "text", text: text! };
+      raw = await askClaude(prompt, source);
+    }
+    const out = JSON.parse(raw) as Generated;
+    const questions = (Array.isArray(out?.questions) ? out.questions : [])
       .map((q) => ({
-        question: q.question.trim(),
-        options: q.options.map((o) => o.trim()).filter(Boolean).slice(0, 6),
-        correct: q.correct_index,
-        explanation: q.explanation.trim(),
+        question: String(q?.question ?? "").trim(),
+        options: (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).slice(0, 6),
+        correct: Number(q?.correct_index),
+        explanation: String(q?.explanation ?? "").trim(),
       }))
-      .filter((q) => q.question && q.options.length >= 2 && q.correct >= 0 && q.correct < q.options.length);
+      .filter((q) => q.question && q.options.filter(Boolean).length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
     if (questions.length === 0) return fail("empty", 422);
-    return Response.json({ title: out.title.trim(), questions });
+    return Response.json({ title: String(out?.title ?? "").trim(), questions });
   } catch (err) {
     console.error("generate-quiz failed", err);
+    if (err instanceof AiError) return fail(err.code, err.code === "no_credit" ? 402 : err.code === "bad_key" ? 503 : 422);
     if (err instanceof Anthropic.APIError && (err.status === 401 || err.status === 403)) return fail("bad_key", 503);
     if (err instanceof Anthropic.APIError && err.status === 400 && /credit|billing/i.test(err.message)) return fail("no_credit", 402);
     return fail("ai_failed", 502);
   }
+}
+
+class AiError extends Error {
+  constructor(public code: string) { super(code); }
+}
+
+async function askClaude(prompt: string, source: BetaContentBlockParam): Promise<string> {
+  const client = new Anthropic();
+  const message = await client.beta.messages
+    .stream({
+      model: MODEL,
+      max_tokens: 32000,
+      ...(MODEL.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+      output_config: { effort: "medium", format: { type: "json_schema", schema } },
+      messages: [{ role: "user", content: [source, { type: "text", text: prompt }] }],
+    })
+    .finalMessage();
+  if (message.stop_reason === "refusal") throw new AiError("refused");
+  if (message.stop_reason === "max_tokens") throw new AiError("too_long");
+  return message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+}
+
+// DeepSeek uses the OpenAI chat format: https://api-docs.deepseek.com/api/create-chat-completion
+async function askDeepSeek(prompt: string, text: string | null, imageDataUrl: string | null): Promise<string> {
+  const jsonRule = `Reply with JSON only, in this shape:
+{"title": string, "questions": [{"question": string, "options": [4 strings], "correct_index": 0-3, "explanation": string}]}`;
+  const content = [
+    ...(imageDataUrl ? [{ type: "image_url", image_url: { url: imageDataUrl, detail: "high" } }] : []),
+    { type: "text", text: `${text ?? ""}\n\n${prompt}\n\n${jsonRule}` },
+  ];
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}` },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [{ role: "user", content }],
+      response_format: { type: "json_object" },
+      max_tokens: 32000,
+      stream: false,
+    }),
+  });
+  if (res.status === 401 || res.status === 403) throw new AiError("bad_key");
+  if (res.status === 402) throw new AiError("no_credit");
+  if (!res.ok) {
+    console.error("deepseek error", res.status, await res.text().catch(() => ""));
+    throw new AiError("ai_failed");
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason === "length") throw new AiError("too_long");
+  if (!choice?.message?.content?.trim()) throw new AiError("ai_failed");
+  return choice.message.content;
 }
