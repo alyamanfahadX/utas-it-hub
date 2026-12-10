@@ -10,14 +10,18 @@ const letters = ["A", "B", "C", "D", "E", "F"];
 const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
 
 /** Team-only quiz builder: quizzes are published right away by userId. */
-export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
+export type EditableQuiz = { id: string; course_code: string; title: string; description: string | null; questions: DraftQuestion[] };
+
+export default function QuizBuilder({ t, courses, defaultCourse, userId, editing, onSaved }: {
   t: Dict; courses: CourseOption[]; defaultCourse?: string; userId: string;
+  /** When set, the builder edits this published quiz instead of creating a new one. */
+  editing?: EditableQuiz; onSaved?: () => void;
 }) {
-  const [questions, setQuestions] = useState<DraftQuestion[]>([emptyQuestion()]);
+  const [questions, setQuestions] = useState<DraftQuestion[]>(editing?.questions.length ? editing.questions : [emptyQuestion()]);
   const [paste, setPaste] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
-  const [course, setCourse] = useState(defaultCourse ?? "");
-  const [title, setTitle] = useState("");
+  const [course, setCourse] = useState(editing?.course_code ?? defaultCourse ?? "");
+  const [title, setTitle] = useState(editing?.title ?? "");
   const [files, setFiles] = useState<Pick<Resource, "id" | "title" | "kind" | "status">[]>([]);
   const [aiFile, setAiFile] = useState("");
   const [aiCount, setAiCount] = useState(10);
@@ -86,16 +90,24 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
     if (ready.length === 0 || ready.length !== questions.length) { setState("error"); return; }
     setState("sending");
     try {
-      const id = crypto.randomUUID();
+      const id = editing?.id ?? crypto.randomUUID();
       const now = new Date().toISOString();
-      const { error } = await supabase.from("quizzes").insert({
-        id,
+      const fields = {
         course_code: String(f.get("course")),
         title: String(f.get("title")).trim(),
         description: String(f.get("description") ?? "").trim() || null,
-        status: "approved", created_by: userId, reviewed_by: userId, reviewed_at: now,
-      });
-      if (error) throw error;
+      };
+      if (editing) {
+        const { error } = await supabase.from("quizzes").update(fields).eq("id", id);
+        if (error) throw error;
+        const { error: de } = await supabase.from("quiz_questions").delete().eq("quiz_id", id);
+        if (de) throw de;
+      } else {
+        const { error } = await supabase.from("quizzes").insert({
+          id, ...fields, status: "approved", created_by: userId, reviewed_by: userId, reviewed_at: now,
+        });
+        if (error) throw error;
+      }
       const rows = ready.map((q, position) => {
         const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
         return {
@@ -110,6 +122,8 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
       const { error: qe } = await supabase.from("quiz_questions").insert(rows);
       if (qe) throw qe;
       setState("done");
+      onSaved?.();
+      if (editing) return;
       setQuestions([emptyQuestion()]);
       setTitle("");
       formEl.reset();
@@ -133,7 +147,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
       </label>
       <label className="block space-y-1">
         <span className="text-sm font-semibold text-slate-700">{t.description}</span>
-        <textarea name="description" maxLength={1000} rows={2} className={input} />
+        <textarea name="description" maxLength={1000} rows={2} defaultValue={editing?.description ?? ""} dir="auto" className={input} />
       </label>
 
       <div className="space-y-3 rounded-2xl bg-gradient-to-br from-brand-600 to-violet-600 p-5 text-white shadow-lg shadow-brand-600/20">
@@ -221,9 +235,9 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
       </button>
 
       {state === "error" && <p className="text-rose-700">{t.error}</p>}
-      {state === "done" && <p className="text-emerald-700">{t.quizPublished}</p>}
+      {state === "done" && <p className="text-emerald-700">{editing ? t.quizSaved : t.quizPublished}</p>}
       <button disabled={state === "sending"} className="w-full rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
-        {state === "sending" ? t.sending : t.createQuiz}
+        {state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}
       </button>
     </form>
   );
