@@ -1,16 +1,17 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { kinds, supabase, type ResourceKind } from "@/lib/supabase";
+import { acceptAttr, acceptedTypes, extOf, kinds, MAX_FILE_BYTES, supabase, type ResourceKind } from "@/lib/supabase";
 import type { Dict } from "@/lib/i18n";
 
 export type CourseOption = { code: string; label: string };
 
-export async function uploadPdf(folder: string, file: File) {
-  const path = `${folder}/${crypto.randomUUID()}.pdf`;
+export async function uploadFile(folder: string, file: File) {
+  const ext = extOf(file.name);
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
     .from("resources")
-    .upload(path, file, { contentType: "application/pdf" });
+    .upload(path, file, { contentType: acceptedTypes[ext] });
   if (error) throw error;
   return path;
 }
@@ -42,7 +43,7 @@ export function ResourceFields({ t, courses, defaultCourse }: { t: Dict; courses
       </label>
       <label className="block space-y-1">
         <span className="text-sm font-semibold text-slate-700">{t.pdfFile}</span>
-        <input name="file" type="file" accept="application/pdf" required className={`${input} file:me-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700 hover:file:bg-brand-100`} />
+        <input name="file" type="file" accept={acceptAttr} required className={`${input} file:me-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700 hover:file:bg-brand-100`} />
       </label>
     </>
   );
@@ -50,7 +51,7 @@ export function ResourceFields({ t, courses, defaultCourse }: { t: Dict; courses
 
 export function readFields(form: FormData) {
   const file = form.get("file") as File;
-  if (file.type !== "application/pdf" || file.size > 50 * 1024 * 1024) throw new Error("bad file");
+  if (!acceptedTypes[extOf(file.name)] || file.size > MAX_FILE_BYTES) throw new Error("bad file");
   return {
     file,
     row: {
@@ -59,6 +60,8 @@ export function readFields(form: FormData) {
       title: String(form.get("title")).trim(),
       description: String(form.get("description") ?? "").trim() || null,
       file_size: file.size,
+      mime_type: acceptedTypes[extOf(file.name)],
+      file_name: file.name.slice(0, 200),
     },
   };
 }
@@ -73,7 +76,7 @@ export default function ContributeForm({ t, courses }: { t: Dict; courses: Cours
     try {
       const form = new FormData(e.currentTarget);
       const { file, row } = readFields(form);
-      const file_path = await uploadPdf("incoming", file);
+      const file_path = await uploadFile("incoming", file);
       const { error } = await supabase.from("resources").insert({
         ...row,
         file_path,

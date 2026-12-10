@@ -22,10 +22,12 @@ npm run dev   # http://localhost:3000 → /ar
    insert into team_members (user_id, display_name)
    select id, 'الاسم' from auth.users where email = 'member@example.com';
    ```
-4. لوحة الفريق على `/ar/admin`.
+4. شغّل بعدها بالترتيب باقي ملفات `supabase/migrations/` (الصلاحيات، ثم الصيغ والاختبارات).
+5. لوحة الفريق على `/ar/admin`.
 
 ## الصفحات
 - `/ar` الرئيسية، `/ar/track/<slug>` المسار، `/ar/course/<code>` المادة وملفاتها.
-- `/ar/file/<id>` عرض PDF داخل الموقع مع زر تحميل.
-- `/ar/contribute` مساهمة الطلاب (بدون تسجيل، تروح للمراجعة).
+- `/ar/file/<id>` عرض الملف داخل الموقع (PDF، PowerPoint وWord وExcel عبر عارض Microsoft، الصور) مع زر تحميل.
+- `/ar/quiz/<id>` حل اختبار MCQ سؤال سؤال مع النتيجة والشرح.
+- `/ar/contribute` مساهمة الطلاب بملف أو باختبار MCQ (بدون تسجيل، تروح للمراجعة).
 - `/ar/admin` لوحة الفريق: مراجعة المساهمات ورفع ملفات مباشرة.
