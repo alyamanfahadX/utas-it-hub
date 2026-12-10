@@ -43,7 +43,6 @@ export default async function CourseFiles({ code, lang, t }: { code: string; lan
       {quizzes.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 px-4 py-6 text-center">
           <p className="text-sm font-medium text-slate-500">{t.noQuizzes}</p>
-          <Link href={`/${lang}/contribute?course=${code}&type=quiz`} className="mt-1 text-sm text-brand-600 hover:underline">{t.beFirst}</Link>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

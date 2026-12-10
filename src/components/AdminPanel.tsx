@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ResourceFields, readFields, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import QuizBuilder from "@/components/QuizBuilder";
 import { FileBadge } from "@/components/FileBadge";
-import { fileUrl, supabase, type Quiz, type QuizQuestion, type Resource } from "@/lib/supabase";
+import { fileUrl, supabase, type Resource } from "@/lib/supabase";
 import type { Dict } from "@/lib/i18n";
 
 export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOption[] }) {
@@ -34,11 +34,10 @@ export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOpt
       {isTeam && (
         <>
           <PendingQueue t={t} userId={session.user.id} />
-          <PendingQuizzes t={t} userId={session.user.id} />
           <TeamUpload t={t} courses={courses} userId={session.user.id} />
           <section className="space-y-3">
             <h2 className="text-xl font-semibold">{t.createQuiz}</h2>
-            <div className="max-w-3xl"><QuizBuilder t={t} courses={courses} mode="team" userId={session.user.id} /></div>
+            <div className="max-w-3xl"><QuizBuilder t={t} courses={courses} userId={session.user.id} /></div>
           </section>
         </>
       )}
@@ -146,64 +145,3 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
   );
 }
 
-function PendingQuizzes({ t, userId }: { t: Dict; userId: string }) {
-  const [items, setItems] = useState<(Quiz & { quiz_questions: QuizQuestion[] })[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    let active = true;
-    supabase.from("quizzes").select("*, quiz_questions(*)").eq("status", "pending").order("created_at")
-      .then(({ data }) => { if (active) setItems((data ?? []) as (Quiz & { quiz_questions: QuizQuestion[] })[]); });
-    return () => { active = false; };
-  }, [version]);
-
-  async function review(q: Quiz, approve: boolean) {
-    if (approve) {
-      await supabase.from("quizzes").update({ status: "approved", reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq("id", q.id);
-    } else {
-      await supabase.from("quizzes").delete().eq("id", q.id);
-    }
-    setVersion((v) => v + 1);
-  }
-
-  return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">{t.quizzes} · {t.pending} ({items.length})</h2>
-      {items.length === 0 && <p className="text-slate-500">{t.noPending}</p>}
-      {items.map((q) => (
-        <div key={q.id} className="card space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="font-medium">{q.title}</div>
-              <div className="text-sm text-slate-500">
-                <span dir="ltr">{q.course_code}</span> · {q.quiz_questions.length} {t.questionsCount}
-                {(q.submitted_by_name || q.submitted_by_email) && ` · ${t.from}: ${q.submitted_by_name ?? ""} ${q.submitted_by_email ?? ""}`}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setOpen(open === q.id ? null : q.id)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{t.showQuestions}</button>
-              <button onClick={() => review(q, true)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">{t.approve}</button>
-              <button onClick={() => review(q, false)} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700">{t.reject}</button>
-            </div>
-          </div>
-          {open === q.id && (
-            <ol className="list-decimal space-y-3 ps-6 text-sm">
-              {[...q.quiz_questions].sort((a, b) => a.position - b.position).map((qq) => (
-                <li key={qq.id}>
-                  <div className="font-semibold" dir="auto">{qq.question}</div>
-                  <ul className="mt-1 space-y-0.5">
-                    {qq.options.map((o, i) => (
-                      <li key={i} dir="auto" className={i === qq.correct_index ? "font-semibold text-emerald-700" : "text-slate-600"}>
-                        {String.fromCharCode(65 + i)}) {o}{i === qq.correct_index ? " ✓" : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
