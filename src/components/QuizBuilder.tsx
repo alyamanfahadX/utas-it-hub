@@ -64,6 +64,13 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
   const update = (i: number, patch: Partial<DraftQuestion>) =>
     setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
 
+  const move = (i: number, by: number) =>
+    setQuestions((qs) => {
+      const next = [...qs];
+      [next[i], next[i + by]] = [next[i + by], next[i]];
+      return next;
+    });
+
   function importPasted() {
     const parsed = parseQuestions(paste);
     if (parsed.length === 0) return;
@@ -182,9 +189,17 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
         <fieldset key={i} className={`space-y-3 rounded-2xl border p-4 ${isComplete(q) ? "border-slate-200" : "border-amber-300"}`}>
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-brand-600">{t.question} {i + 1}</span>
-            {questions.length > 1 && (
-              <button type="button" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-rose-600 hover:underline">{t.removeQuestion}</button>
-            )}
+            <div className="flex items-center gap-3">
+              {i > 0 && (
+                <button type="button" onClick={() => move(i, -1)} aria-label={t.moveUp} title={t.moveUp} className="text-slate-500 hover:text-brand-600">↑</button>
+              )}
+              {i < questions.length - 1 && (
+                <button type="button" onClick={() => move(i, 1)} aria-label={t.moveDown} title={t.moveDown} className="text-slate-500 hover:text-brand-600">↓</button>
+              )}
+              {questions.length > 1 && (
+                <button type="button" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-rose-600 hover:underline">{t.removeQuestion}</button>
+              )}
+            </div>
           </div>
           <textarea value={q.question} onChange={(e) => update(i, { question: e.target.value })} placeholder={t.questionText} rows={2} dir="auto" className={input} />
           {q.options.map((o, k) => (
