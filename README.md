@@ -31,3 +31,12 @@ npm run dev   # http://localhost:3000 → /ar
 - `/ar/quiz/<id>` حل اختبار MCQ سؤال سؤال مع النتيجة والشرح.
 - `/ar/contribute` مساهمة الطلاب بملف (بدون تسجيل، تروح للمراجعة). الاختبارات ينشئها الفريق فقط من لوحة التحكم.
 - `/ar/admin` لوحة الفريق: مراجعة المساهمات ورفع ملفات مباشرة.
+
+## AI quiz generation
+
+Team members can generate quiz questions from an uploaded file (PDF, pptx, docx, images) in the team dashboard.
+The server route `src/app/api/generate-quiz/route.ts` checks team membership, sends the file to Claude and returns
+draft questions for review. Add one key in the Vercel environment variables:
+- `DEEPSEEK_API_KEY` to use DeepSeek (default model `deepseek-v4-pro`; PDFs are sent as extracted text, and scanned PDFs as page images, first 20 pages), or
+- `ANTHROPIC_API_KEY` to use Claude (default model `claude-opus-5-5`; reads PDFs including diagrams and scans).
+If both are set, DeepSeek is used. Optional: `QUIZ_MODEL` to override the model.
