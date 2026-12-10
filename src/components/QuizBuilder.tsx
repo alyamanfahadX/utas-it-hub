@@ -8,9 +8,9 @@ import { supabase } from "@/lib/supabase";
 const letters = ["A", "B", "C", "D", "E", "F"];
 const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
 
-/** mode "student": quiz goes to review. mode "team": published right away by userId. */
-export default function QuizBuilder({ t, courses, defaultCourse, mode, userId }: {
-  t: Dict; courses: CourseOption[]; defaultCourse?: string; mode: "student" | "team"; userId?: string;
+/** Team-only quiz builder: quizzes are published right away by userId. */
+export default function QuizBuilder({ t, courses, defaultCourse, userId }: {
+  t: Dict; courses: CourseOption[]; defaultCourse?: string; userId: string;
 }) {
   const [questions, setQuestions] = useState<DraftQuestion[]>([emptyQuestion()]);
   const [paste, setPaste] = useState("");
@@ -41,13 +41,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, mode, userId }:
         course_code: String(f.get("course")),
         title: String(f.get("title")).trim(),
         description: String(f.get("description") ?? "").trim() || null,
-        ...(mode === "team"
-          ? { status: "approved", created_by: userId, reviewed_by: userId, reviewed_at: now }
-          : {
-              status: "pending",
-              submitted_by_name: String(f.get("name") ?? "").trim() || null,
-              submitted_by_email: String(f.get("email") ?? "").trim() || null,
-            }),
+        status: "approved", created_by: userId, reviewed_by: userId, reviewed_at: now,
       });
       if (error) throw error;
       const rows = ready.map((q, position) => {
@@ -70,9 +64,6 @@ export default function QuizBuilder({ t, courses, defaultCourse, mode, userId }:
       setState("error");
     }
   }
-
-  if (state === "done" && mode === "student")
-    return <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center font-medium text-emerald-800">{t.quizThanks}</p>;
 
   return (
     <form onSubmit={onSubmit} className="card space-y-5 p-6 sm:p-8">
@@ -126,22 +117,10 @@ export default function QuizBuilder({ t, courses, defaultCourse, mode, userId }:
         + {t.addQuestion}
       </button>
 
-      {mode === "student" && (
-        <>
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold text-slate-700">{t.yourName}</span>
-            <input name="name" maxLength={100} className={input} />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold text-slate-700">{t.yourEmail}</span>
-            <input name="email" type="email" maxLength={200} className={input} />
-          </label>
-        </>
-      )}
       {state === "error" && <p className="text-rose-700">{t.error}</p>}
       {state === "done" && <p className="text-emerald-700">{t.quizPublished}</p>}
       <button disabled={state === "sending"} className="w-full rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
-        {state === "sending" ? t.sending : mode === "team" ? t.createQuiz : t.submitQuiz}
+        {state === "sending" ? t.sending : t.createQuiz}
       </button>
     </form>
   );
