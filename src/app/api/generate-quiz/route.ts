@@ -94,15 +94,33 @@ export async function POST(request: Request) {
   if (ext === "pdf" && !USE_DEEPSEEK && bytes.byteLength > MAX_PDF_BYTES) return fail("too_large", 413);
   const b64 = () => Buffer.from(bytes).toString("base64");
 
+  const applied = Math.max(1, Math.round(count * 0.3));
   const prompt = `You write multiple-choice practice quizzes for university IT students at UTAS (Oman).
 Course: ${resource.course_code}. File: "${resource.title}".
 
-Write ${count} questions that test understanding of the most important ideas in this file, not trivia like slide numbers or names of the lecturer.
-- Exactly 4 options per question, exactly one correct. Wrong options must be plausible to a student who skimmed the material.
-- Spread the correct answer across positions A to D.
-- Base every question only on the file's content.
-- The explanation says briefly why the correct answer is right.
-- Write the title, questions, options and explanations in ${language ?? "the same language as the file"}. Keep technical terms (like TCP, SQL, class) in English when that is how the course uses them.`;
+Write ${count} questions that check whether a student understood this file, the way a good lecturer would write an exam.
+
+Coverage and order
+- Cover the file's main topics in the order the file presents them, so the quiz reads like the chapter from start to end. Never come back to an earlier topic at the end.
+- Where the file lists types or stages (for example kinds of systems), follow the file's order.
+- Skip trivia such as slide numbers, dates or the lecturer's name.
+
+Question types
+- About ${applied} of the questions are applied: a short realistic situation (a program, a system, a user doing something) and the student picks the concept, cause or result. Example: "A program waits for data from the disk, and the CPU immediately starts running another program in memory. Which concept is this?" The rest test definitions, purposes, differences and relationships.
+
+Options (most important)
+- Exactly 4 options, exactly one correct.
+- All 4 options have about the same length and the same grammatical form. The correct option must NOT be the longest or the most detailed one; in at most a quarter of the questions may it be the longest.
+- Every wrong option is a real concept or a common misconception from the same topic, believable to a student who only skimmed. Never use joke options, obviously unrelated items, or options that do not fit the category asked about.
+- Avoid "all of the above" and "none of the above".
+- Spread the correct answer evenly across A, B, C and D.
+
+Accuracy
+- Base every question only on the file, and state facts with the same precision and qualifiers as the file (for example, what holds for hard real-time systems does not automatically hold for soft real-time systems; multiprocessors share memory, IPC is between processes).
+- The explanation gives one or two precise sentences on why the correct answer is right, and when useful why the closest wrong option is wrong.
+
+Language
+- Write the title, questions, options and explanations in ${language ?? "the same language as the file"}. Keep technical terms (like TCP, SQL, process) in English when that is how the course uses them.`;
 
   try {
     let raw: string;
@@ -116,7 +134,20 @@ Write ${count} questions that test understanding of the most important ideas in 
           : { type: "text", text: text! };
       raw = await askClaude(prompt, source);
     }
-    const out = JSON.parse(raw) as Generated;
+    let out = JSON.parse(raw) as Generated;
+    if (longestIsCorrectShare(out) > 0.35) {
+      const fix = `Here is a draft quiz as JSON. In too many questions the correct option is the longest one, so students can guess it.
+Rewrite the options so all 4 options in each question have about the same length and level of detail: shorten the correct option or make the wrong options as specific and believable as the correct one.
+Keep every question, its meaning, which option is correct, the order and the language. Fix any factual imprecision you notice. Reply with the full quiz as JSON in the same shape.`;
+      try {
+        const revised = JSON.parse(
+          USE_DEEPSEEK ? await askDeepSeek(fix, JSON.stringify(out), []) : await askClaude(fix, { type: "text", text: JSON.stringify(out) }),
+        ) as Generated;
+        if (Array.isArray(revised?.questions) && revised.questions.length >= out.questions.length * 0.8) out = revised;
+      } catch (err) {
+        console.error("quiz revision failed, keeping the first draft", err);
+      }
+    }
     const questions = (Array.isArray(out?.questions) ? out.questions : [])
       .map((q) => ({
         question: String(q?.question ?? "").trim(),
@@ -134,6 +165,18 @@ Write ${count} questions that test understanding of the most important ideas in 
     if (err instanceof Anthropic.APIError && err.status === 400 && /credit|billing/i.test(err.message)) return fail("no_credit", 402);
     return fail("ai_failed", 502);
   }
+}
+
+/** Share of questions whose correct option is strictly the longest one. */
+function longestIsCorrectShare(quiz: Generated): number {
+  const qs = Array.isArray(quiz?.questions) ? quiz.questions : [];
+  if (!qs.length) return 0;
+  const hits = qs.filter((q) => {
+    const lens = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).length);
+    const right = lens[q?.correct_index] ?? 0;
+    return lens.every((l, i) => i === q.correct_index || l < right);
+  }).length;
+  return hits / qs.length;
 }
 
 const MAX_SCAN_PAGES = 20;
