@@ -32,7 +32,7 @@ export default function CourseSearch({ items, lang, placeholder, noResults }: {
               <Link href={`/${lang}/course/${c.code}`} className="group flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-slate-700 hover:bg-brand-50">
                 <span className="flex items-center gap-3">
                   <span dir="ltr" className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 group-hover:bg-white">{c.code}</span>
-                  <span className="font-medium">{lang === "ar" ? c.ar : c.en}</span>
+                  <span className="font-medium" dir="ltr">{c.en}</span>
                 </span>
                 <ArrowIcon className="h-4 w-4 text-slate-300 group-hover:text-brand-600" />
               </Link>

@@ -24,7 +24,7 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
       <Link href={`/${lang}/course/${f.course_code}`} className="text-sm font-medium text-brand-600 hover:underline">
-        ← {course ? (lang === "ar" ? course.ar : course.en) : f.course_code}
+        ← {course ? course.en : f.course_code}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

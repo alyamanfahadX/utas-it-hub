@@ -64,5 +64,30 @@ export function coursesByYear(trackSlug: string) {
       }
   return [...out.entries()].sort((a, b) => a[0] - b[0]);
 }
+// Browsing is by year of study first, then major.
+export const levels: Record<number, string> = { 1: "Diploma", 2: "Diploma", 3: "Advanced Diploma", 4: "Bachelor (B.Tech)" };
+export const years = [...new Set(courses.flatMap((c) => c.offerings.map((o) => o.year)))].sort((a, b) => a - b);
+
+/** Majors that have courses in this year, in the order of `tracks`. */
+export const tracksForYear = (year: number) =>
+  tracks.filter((t) => courses.some((c) => c.offerings.some((o) => o.year === year && o.track === t.slug)));
+
+/** Courses of one year (and major), grouped by semester. */
+export function coursesBySemester(year: number, trackSlug: string) {
+  const out = new Map<number | null, Course[]>();
+  for (const c of courses)
+    for (const o of c.offerings)
+      if (o.year === year && o.track === trackSlug) out.set(o.semester, [...(out.get(o.semester) ?? []), c]);
+  return [...out.entries()].sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+}
+
+export const majors = tracks.filter((t) => t.slug !== "common");
+
+/** Link to where a course is listed: its first year/major. */
+export const courseHome = (c: Course, lang: string) => {
+  const o = c.offerings[0];
+  return tracksForYear(o.year).length > 1 ? `/${lang}/year/${o.year}/${o.track}` : `/${lang}/year/${o.year}`;
+};
+
 export const trackCount = (slug: string) =>
   courses.filter((c) => c.offerings.some((o) => o.track === slug)).length;

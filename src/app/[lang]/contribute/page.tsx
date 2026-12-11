@@ -9,7 +9,7 @@ export default async function ContributePage({ params }: PageProps<"/[lang]/cont
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
-  const options = courses.map((c) => ({ code: c.code, label: lang === "ar" ? c.ar : c.en }));
+  const options = courses.map((c) => ({ code: c.code, label: c.en }));
   return (
     <>
       <PageHeader back={`/${lang}`} backLabel={t.back}>
