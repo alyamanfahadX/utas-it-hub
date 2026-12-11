@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CourseSearch from "@/components/CourseSearch";
-import TrackIcon from "@/components/TrackIcon";
 import { ArrowIcon, NoteIcon, SearchIcon, SparkIcon, UploadIcon } from "@/components/icons";
-import { courses, trackCount, tracks } from "@/lib/catalog";
+import { courses, levels, majors, tracksForYear, years } from "@/lib/catalog";
 import { getDict, isLocale } from "@/lib/i18n";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
@@ -35,7 +34,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <CourseSearch items={courses.map(({ code, en, ar }) => ({ code, en, ar }))} lang={lang} placeholder={t.searchPlaceholder} noResults={t.noResults} />
           </div>
           <dl className="mx-auto mt-12 grid max-w-xl grid-cols-3 gap-4 text-white">
-            {[[String(courses.length), t.statCourses], [String(tracks.length), t.statTracks], ["100%", t.statFree]].map(([v, l]) => (
+            {[[String(courses.length), t.statCourses], [String(majors.length), t.statTracks], ["100%", t.statFree]].map(([v, l]) => (
               <div key={l} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-4 backdrop-blur">
                 <dt className="text-2xl font-bold sm:text-3xl">{v}</dt>
                 <dd className="mt-1 text-xs text-brand-100/80 sm:text-sm">{l}</dd>
@@ -50,20 +49,29 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <h2 className="text-3xl font-bold text-slate-900">{t.tracks}</h2>
           <p className="mt-2 text-slate-500">{t.tracksSub}</p>
         </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {tracks.map((tr) => (
-            <Link key={tr.slug} href={`/${lang}/track/${tr.slug}`} className="card card-hover group flex flex-col p-6">
-              <div className="flex items-start justify-between">
-                <TrackIcon name={tr.icon} color={tr.color} />
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{trackCount(tr.slug)} {t.courses}</span>
-              </div>
-              <h3 className="mt-5 text-lg font-bold text-slate-900">{lang === "ar" ? tr.ar : tr.en}</h3>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-slate-500">{lang === "ar" ? tr.descAr : tr.descEn}</p>
-              <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600">
-                {t.browse}<ArrowIcon className="h-4 w-4 transition group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
-              </span>
-            </Link>
-          ))}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {years.map((y) => {
+            const majors = tracksForYear(y);
+            const count = courses.filter((c) => c.offerings.some((o) => o.year === y)).length;
+            return (
+              <Link key={y} href={`/${lang}/year/${y}`} className="card card-hover group flex flex-col p-6">
+                <div className="flex items-start justify-between">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-violet-600 text-xl font-bold text-white shadow-lg shadow-brand-600/20">{y}</span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{count} {t.courses}</span>
+                </div>
+                <h3 className="mt-5 text-lg font-bold text-slate-900">{t.year} {y}</h3>
+                <p className="text-sm font-medium text-brand-600" dir="ltr">{levels[y]}</p>
+                <div className="mt-3 flex flex-1 flex-wrap content-start gap-1.5" dir="ltr">
+                  {majors.map((m) => (
+                    <span key={m.slug} className="rounded-md bg-slate-50 px-2 py-0.5 text-xs text-slate-600 ring-1 ring-slate-200">{m.en}</span>
+                  ))}
+                </div>
+                <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600">
+                  {majors.length > 1 ? t.chooseMajor : t.browse}<ArrowIcon className="h-4 w-4 transition group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 

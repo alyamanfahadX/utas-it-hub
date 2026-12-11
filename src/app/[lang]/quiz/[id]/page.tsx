@@ -20,7 +20,7 @@ async function QuizView({ params }: { params: Promise<{ lang: string; id: string
   const course = getCourse(quiz.course_code);
   return (
     <>
-      <PageHeader back={`/${lang}/course/${quiz.course_code}`} backLabel={course ? (lang === "ar" ? course.ar : course.en) : quiz.course_code}>
+      <PageHeader back={`/${lang}/course/${quiz.course_code}`} backLabel={course ? course.en : quiz.course_code}>
         <span className="inline-block rounded-lg bg-white/15 px-3 py-1 text-sm font-medium text-white">{t.quiz} · {questions.length} {t.questionsCount}</span>
         <h1 className="mt-3 text-3xl font-bold text-white sm:text-4xl">{quiz.title}</h1>
         {quiz.description && <p className="mt-2 max-w-2xl text-brand-100">{quiz.description}</p>}
