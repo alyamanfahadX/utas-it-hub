@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import PageHeader from "@/components/PageHeader";
+import PageHeader, { Container } from "@/components/PageHeader";
 import QuizPlayer from "@/components/QuizPlayer";
 import { getCourse } from "@/lib/catalog";
 import { getDict, isLocale, type Locale } from "@/lib/i18n";
@@ -20,21 +20,21 @@ async function QuizView({ params }: { params: Promise<{ lang: string; id: string
   const course = getCourse(quiz.course_code);
   return (
     <>
-      <PageHeader back={`/${lang}/course/${quiz.course_code}`} backLabel={course ? course.en : quiz.course_code}>
-        <span className="inline-block rounded-lg bg-white/15 px-3 py-1 text-sm font-medium text-white">{t.quiz} · {questions.length} {t.questionsCount}</span>
-        <h1 className="mt-3 text-3xl font-bold text-white sm:text-4xl">{quiz.title}</h1>
-        {quiz.description && <p className="mt-2 max-w-2xl text-brand-100">{quiz.description}</p>}
+      <PageHeader crumbs={[{ label: t.navHome, href: `/${lang}` }, { label: course ? course.en : quiz.course_code, href: `/${lang}/course/${quiz.course_code}` }, { label: t.quiz }]}>
+        <p className="text-sm text-slate-500"><span dir="ltr" className="font-mono">{quiz.course_code}</span> · {t.quiz} · {questions.length} {t.questionsCount}</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{quiz.title}</h1>
+        {quiz.description && <p className="mt-2 max-w-2xl text-slate-500">{quiz.description}</p>}
       </PageHeader>
-      <div className="relative z-10 mx-auto -mt-6 max-w-3xl px-4 pb-16 sm:px-6">
+      <Container className="max-w-3xl py-8">
         <QuizPlayer questions={questions} t={t} backHref={`/${lang}/course/${quiz.course_code}`} />
-      </div>
+      </Container>
     </>
   );
 }
 
 export default function QuizPage({ params }: PageProps<"/[lang]/quiz/[id]">) {
   return (
-    <Suspense fallback={<div className="mx-auto mt-8 h-96 max-w-3xl animate-pulse rounded-2xl bg-slate-100" />}>
+    <Suspense fallback={<div className="mx-auto mt-8 h-96 max-w-3xl animate-pulse rounded-xl bg-slate-100" />}>
       <QuizView params={params} />
     </Suspense>
   );

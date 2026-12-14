@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import CourseGrid from "@/components/CourseGrid";
-import PageHeader from "@/components/PageHeader";
+import PageHeader, { Container } from "@/components/PageHeader";
 import TrackIcon from "@/components/TrackIcon";
 import { coursesBySemester, levels, tracksForYear, years } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
@@ -20,18 +20,18 @@ export default async function YearMajorPage({ params }: PageProps<"/[lang]/year/
   const count = semesters.reduce((a, [, l]) => a + l.length, 0);
   return (
     <>
-      <PageHeader back={`/${lang}/year/${year}`} backLabel={`${t.year} ${year}`}>
+      <PageHeader crumbs={[{ label: t.navHome, href: `/${lang}` }, { label: `${t.year} ${year}`, href: `/${lang}/year/${year}` }, { label: major.en }]}>
         <div className="flex items-center gap-4">
-          <TrackIcon name={major.icon} color={major.color} size="lg" />
-          <div>
-            <h1 className="text-3xl font-bold text-white sm:text-4xl">{major.en}</h1>
-            <p className="mt-1 text-brand-100">{t.year} {year} · <span dir="ltr">{levels[year]}</span> · {count} {t.coursesIn}</p>
+          <TrackIcon name={major.icon} size="lg" />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl"><bdi>{major.en}</bdi></h1>
+            <p className="mt-1 text-sm text-slate-500">{t.year} {year} · <span dir="ltr">{levels[year]}</span> · {count} {t.coursesIn}</p>
           </div>
         </div>
       </PageHeader>
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <Container className="py-8">
         <CourseGrid lang={lang} t={t} semesters={semesters} />
-      </div>
+      </Container>
     </>
   );
 }

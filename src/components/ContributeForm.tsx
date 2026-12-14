@@ -17,7 +17,7 @@ export async function uploadFile(folder: string, file: File) {
 }
 
 export function ResourceFields({ t, courses, defaultCourse }: { t: Dict; courses: CourseOption[]; defaultCourse?: string }) {
-  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
+  const input = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-slate-100";
   return (
     <>
       <label className="block space-y-1">
@@ -91,8 +91,8 @@ export default function ContributeForm({ t, courses }: { t: Dict; courses: Cours
     }
   }
 
-  if (state === "done") return <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center font-medium text-emerald-800">{t.thanks}</p>;
-  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
+  if (state === "done") return <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center font-medium text-emerald-800">{t.thanks}</p>;
+  const input = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-slate-100";
   return (
     <form onSubmit={onSubmit} className="card space-y-4 p-6 sm:p-8">
       <ResourceFields t={t} courses={courses} defaultCourse={params.get("course") ?? undefined} />

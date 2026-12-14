@@ -7,7 +7,7 @@ import { supabase, type Resource } from "@/lib/supabase";
 import { SparkIcon } from "@/components/icons";
 
 const letters = ["A", "B", "C", "D", "E", "F"];
-const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
+const input = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-slate-100";
 
 /** Team-only quiz builder: quizzes are published right away by userId. */
 export type EditableQuiz = { id: string; course_code: string; title: string; description: string | null; questions: DraftQuestion[] };
@@ -150,7 +150,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
         <textarea name="description" maxLength={1000} rows={2} defaultValue={editing?.description ?? ""} dir="auto" className={input} />
       </label>
 
-      <div className="space-y-3 rounded-2xl bg-gradient-to-br from-brand-600 to-violet-600 p-5 text-white shadow-lg shadow-brand-600/20">
+      <div className="space-y-3 rounded-xl bg-slate-900 p-5 text-white">
         <div className="flex items-center gap-2">
           <SparkIcon className="h-5 w-5" />
           <span className="font-bold">{t.aiTitle}</span>
@@ -178,7 +178,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
           </div>
         )}
         <button type="button" onClick={generate} disabled={!aiFile || !course || aiState === "working"}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-60">
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 font-semibold text-slate-900 transition hover:bg-slate-100 disabled:opacity-60">
           {aiState === "working" ? (
             <><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />{t.aiWorking}</>
           ) : (
@@ -200,7 +200,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
 
       <p className="text-sm text-slate-500">{t.markCorrect}</p>
       {questions.map((q, i) => (
-        <fieldset key={i} className={`space-y-3 rounded-2xl border p-4 ${isComplete(q) ? "border-slate-200" : "border-amber-300"}`}>
+        <fieldset key={i} className={`space-y-3 rounded-xl border p-4 ${isComplete(q) ? "border-slate-200" : "border-amber-300"}`}>
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-brand-600">{t.question} {i + 1}</span>
             <div className="flex items-center gap-3">

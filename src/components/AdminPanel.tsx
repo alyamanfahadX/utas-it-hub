@@ -67,7 +67,7 @@ function Login({ t }: { t: Dict }) {
     });
     setError(Boolean(error));
   }
-  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
+  const input = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-slate-100";
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-sm space-y-3 p-6">
       <input name="email" type="email" required placeholder={t.email} className={input} />
