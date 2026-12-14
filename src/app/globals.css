@@ -1,30 +1,63 @@
 @import "tailwindcss";
 
+/*
+ * Design system v2 — "Workspace".
+ * One neutral scale (slate is remapped to a warm neutral so every existing
+ * slate-* class follows), one accent (brand = deep teal), no gradients or glows.
+ */
 @theme {
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-900: #1e1b4b;
+  --font-sans: var(--font-geist), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-slate-50: #f7f7f5;
+  --color-slate-100: #efefec;
+  --color-slate-200: #e4e4e0;
+  --color-slate-300: #d1d1cc;
+  --color-slate-400: #a3a39e;
+  --color-slate-500: #6f6f6a;
+  --color-slate-600: #52524d;
+  --color-slate-700: #3d3d39;
+  --color-slate-800: #262624;
+  --color-slate-900: #141413;
+  --color-slate-950: #0b0b0a;
+
+  --color-brand-50: #eff7f6;
+  --color-brand-100: #d3ebe7;
+  --color-brand-200: #a9d6cf;
+  --color-brand-500: #148a7f;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #0b5e57;
+  --color-brand-900: #083a36;
 }
 
 @layer base {
   html { scroll-behavior: smooth; }
-  body { @apply bg-slate-50 text-slate-800 antialiased; }
+  body { @apply bg-slate-50 text-slate-900 antialiased; font-feature-settings: "ss01", "cv11"; }
   ::selection { @apply bg-brand-100 text-brand-900; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-600; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
 }
 
 @utility card {
-  @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+  @apply rounded-xl border border-slate-200 bg-white;
 }
 @utility card-hover {
-  @apply transition duration-200 hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-[0_12px_30px_-12px_rgba(79,70,229,0.35)];
+  @apply transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50/40;
 }
-@utility hero-grid {
-  background-image:
-    linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px);
-  background-size: 32px 32px;
+@utility kbd {
+  @apply rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-500;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150;
+}
+@utility btn-primary {
+  @apply bg-slate-900 text-white hover:bg-slate-700;
+}
+@utility btn-accent {
+  @apply bg-brand-600 text-white hover:bg-brand-700;
+}
+@utility btn-ghost {
+  @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-50;
 }

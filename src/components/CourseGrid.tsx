@@ -3,25 +3,28 @@ import { ArrowIcon } from "@/components/icons";
 import type { Course } from "@/lib/catalog";
 import type { Dict } from "@/lib/i18n";
 
-/** Courses of one year/major, grouped by semester. Course names stay in English. */
+/** Courses of one year/major, grouped by semester, as list panels. Course names stay in English. */
 export default function CourseGrid({ lang, t, semesters }: { lang: string; t: Dict; semesters: [number | null, Course[]][] }) {
   return (
-    <div className="space-y-8">
+    <div className="grid gap-4 lg:grid-cols-2">
       {semesters.map(([sem, list]) => (
-        <div key={String(sem)}>
-          {sem !== null && <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">{t.semester} {sem}</h3>}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((c) => (
-              <Link key={c.code} href={`/${lang}/course/${c.code}`} className="card card-hover group flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <span className="inline-block rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-medium text-brand-700">{c.code}</span>
-                  <div className="mt-2 font-semibold text-slate-800">{c.en}</div>
-                </div>
-                <ArrowIcon className="h-5 w-5 shrink-0 text-slate-300 transition group-hover:text-brand-600" />
-              </Link>
-            ))}
+        <section key={String(sem)} className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+            <h2 className="text-sm font-medium text-slate-900">{sem !== null ? `${t.semester} ${sem}` : t.courses}</h2>
+            <span className="font-mono text-xs text-slate-400">{list.length}</span>
           </div>
-        </div>
+          <ul className="divide-y divide-slate-100">
+            {list.map((c) => (
+              <li key={c.code}>
+                <Link href={`/${lang}/course/${c.code}`} className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-slate-50">
+                  <span dir="ltr" className="w-20 shrink-0 font-mono text-xs text-slate-500">{c.code}</span>
+                  <span dir="ltr" className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 rtl:text-right">{c.en}</span>
+                  <ArrowIcon className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-700" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
     </div>
   );

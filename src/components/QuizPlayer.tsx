@@ -66,7 +66,7 @@ export default function QuizPlayer({ questions, t, backHref }: { questions: Quiz
           <span dir="ltr">{Math.round((index / questions.length) * 100)}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-violet-500 transition-all duration-500" style={{ width: `${((index + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-brand-600 transition-all duration-500" style={{ width: `${((index + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
         </div>
       </div>
       <QuestionCard q={q} n={index + 1} total={questions.length} t={t} selected={selected} revealed={checked}
