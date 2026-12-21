@@ -59,18 +59,30 @@ export async function POST(request: Request) {
   if (isTeam !== true) return fail("unauthorized", 401);
 
   const body = (await request.json().catch(() => null)) as
-    { resourceId?: string; count?: number; language?: string } | null;
+    { resourceId?: string; uploadPath?: string; fileName?: string; course?: string; count?: number; language?: string } | null;
   const count = Math.min(Math.max(Math.round(Number(body?.count) || 10), 3), 30);
   const language = body?.language === "en" ? "English" : body?.language === "ar" ? "Arabic" : null;
-  if (!body?.resourceId) return fail("bad_request", 400);
 
-  const { data: resource } = await db.from("resources").select("*").eq("id", body.resourceId).single<Resource>();
-  if (!resource) return fail("not_found", 404);
+  // The source is either a file already on the site, or a file the team member just
+  // uploaded from their device into the temporary ai-temp/ folder (deleted below).
+  let source: { courseCode: string; title: string; fileName: string; path: string };
+  const tempPath = body?.uploadPath && /^ai-temp\/[0-9a-f-]{36}\.[a-z0-9]{1,5}$/.test(body.uploadPath) ? body.uploadPath : null;
+  if (tempPath) {
+    const fileName = String(body?.fileName ?? "").slice(0, 200) || tempPath;
+    source = { courseCode: String(body?.course ?? "").slice(0, 20), title: fileName.replace(/\.[^.]+$/, ""), fileName, path: tempPath };
+  } else if (body?.resourceId) {
+    const { data: resource } = await db.from("resources").select("*").eq("id", body.resourceId).single<Resource>();
+    if (!resource) return fail("not_found", 404);
+    source = { courseCode: resource.course_code, title: resource.title, fileName: resource.file_name ?? resource.title, path: resource.file_path };
+  } else {
+    return fail("bad_request", 400);
+  }
 
-  const fileRes = await fetch(fileUrl(resource.file_path));
+  const fileRes = await fetch(fileUrl(source.path));
+  if (tempPath) await db.storage.from("resources").remove([tempPath]).catch(() => undefined);
   if (!fileRes.ok) return fail("download_failed", 502);
   const bytes = new Uint8Array(await fileRes.arrayBuffer());
-  const ext = extOf(resource.file_name ?? resource.file_path);
+  const ext = extOf(source.fileName.includes(".") ? source.fileName : source.path);
 
   const isImage = ["png", "jpg", "jpeg", "webp"].includes(ext);
   const media = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
@@ -89,14 +101,14 @@ export async function POST(request: Request) {
       if (pageImages.length) text = null;
     }
     if (!text?.trim() && !pageImages.length) return fail(ext === "pdf" ? "scanned_pdf" : "unsupported", 415);
-    if (text) text = `<file name="${resource.file_name ?? resource.title}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>`;
+    if (text) text = `<file name="${source.fileName}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</file>`;
   }
   if (ext === "pdf" && !USE_DEEPSEEK && bytes.byteLength > MAX_PDF_BYTES) return fail("too_large", 413);
   const b64 = () => Buffer.from(bytes).toString("base64");
 
   const applied = Math.max(1, Math.round(count * 0.3));
   const prompt = `You write multiple-choice practice quizzes for university IT students at UTAS (Oman).
-Course: ${resource.course_code}. File: "${resource.title}".
+Course: ${source.courseCode}. File: "${source.title}".
 
 Write ${count} questions that check whether a student understood this file, the way a good lecturer would write an exam.
 

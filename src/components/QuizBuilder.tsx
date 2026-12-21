@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Field, type CourseOption } from "@/components/ContributeForm";
+import { Field, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import type { Dict } from "@/lib/i18n";
 import { emptyQuestion, isComplete, parseQuestions, type DraftQuestion } from "@/lib/quizParse";
-import { supabase, type Resource } from "@/lib/supabase";
+import { extOf, MAX_FILE_BYTES, supabase, type Resource } from "@/lib/supabase";
+
+// Formats the AI can read when a file is uploaded straight from the device.
+const aiExts = ["pdf", "pptx", "docx", "xlsx", "txt", "png", "jpg", "jpeg", "webp"];
 
 const letters = ["A", "B", "C", "D", "E", "F"];
 
@@ -22,6 +25,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
   const [title, setTitle] = useState(editing?.title ?? "");
   const [files, setFiles] = useState<Pick<Resource, "id" | "title" | "kind" | "status">[]>([]);
   const [aiFile, setAiFile] = useState("");
+  const [localFile, setLocalFile] = useState<File | null>(null);
   const [aiCount, setAiCount] = useState(10);
   const [aiLang, setAiLang] = useState("auto");
   const [aiState, setAiState] = useState<"idle" | "working" | "error">("idle");
@@ -37,16 +41,32 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
     return () => { active = false; };
   }, [course]);
 
+  function pickLocal(file: File | undefined) {
+    setAiError("");
+    setAiState("idle");
+    if (!file) { setLocalFile(null); return; }
+    if (!aiExts.includes(extOf(file.name))) { setAiError(t.aiErrors.unsupported); setAiState("error"); return; }
+    if (file.size > MAX_FILE_BYTES) { setAiError(t.badFile); setAiState("error"); return; }
+    setLocalFile(file);
+  }
+
   async function generate() {
-    if (!aiFile) return;
+    if (!localFile && !aiFile) return;
     setAiState("working");
     setAiError("");
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      let from: Record<string, string> = { resourceId: aiFile };
+      if (localFile) {
+        // Large files can't go through the API route (Vercel caps request bodies at 4.5 MB),
+        // so the file goes to a temporary storage folder that the API reads and then deletes.
+        const uploadPath = await uploadFile("ai-temp", localFile).catch(() => { throw new Error("upload_failed"); });
+        from = { uploadPath, fileName: localFile.name, course };
+      }
       const res = await fetch("/api/generate-quiz", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${session?.access_token ?? ""}` },
-        body: JSON.stringify({ resourceId: aiFile, count: aiCount, language: aiLang }),
+        body: JSON.stringify({ ...from, count: aiCount, language: aiLang }),
       });
       const data = await res.json().catch(() => ({ error: "ai_failed" }));
       if (!res.ok) throw new Error(data.error ?? "ai_failed");
@@ -146,26 +166,44 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
           <h3 id="ai-title" className="text-lg">{t.aiTitle}</h3>
           <p className="mt-1 text-soft">{t.aiHint}</p>
         </div>
-        {!course || files.length === 0 ? (
-          <p className="font-semibold">{course ? t.aiNoFiles : t.aiPickCourse}</p>
+        {!course ? (
+          <p className="font-semibold">{t.aiPickCourse}</p>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-            <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} aria-label={t.pdfFile} className="field min-w-0">
-              {files.map((f) => (
-                <option key={f.id} value={f.id}>{t.kindLabels[f.kind]}: {f.title}{f.status === "pending" ? ` (${t.pending})` : ""}</option>
-              ))}
-            </select>
-            <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="field sm:w-auto">
-              {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {t.aiQuestions}</option>)}
-            </select>
-            <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="field sm:w-auto">
-              <option value="auto">{t.aiLangAuto}</option>
-              <option value="ar">العربية</option>
-              <option value="en">English</option>
-            </select>
+          <div className="space-y-3">
+            {localFile ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border-[1.5px] border-line bg-white px-4 py-3">
+                <span className="min-w-0 flex-1 truncate font-semibold" dir="auto">{localFile.name}</span>
+                <button type="button" onClick={() => pickLocal(undefined)} className="btn btn-line btn-small">{t.aiRemoveFile}</button>
+              </div>
+            ) : files.length > 0 ? (
+              <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} aria-label={t.pdfFile} className="field min-w-0">
+                {files.map((f) => (
+                  <option key={f.id} value={f.id}>{t.kindLabels[f.kind]}: {f.title}{f.status === "pending" ? ` (${t.pending})` : ""}</option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-soft">{t.aiNoFiles}</p>
+            )}
+            {!localFile && (
+              <label className="btn btn-line btn-small cursor-pointer">
+                {t.aiUploadLocal}
+                <input type="file" accept={aiExts.map((e) => `.${e}`).join(",")} className="sr-only"
+                  onChange={(e) => { pickLocal(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="field">
+                {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {t.aiQuestions}</option>)}
+              </select>
+              <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="field">
+                <option value="auto">{t.aiLangAuto}</option>
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </div>
           </div>
         )}
-        <button type="button" onClick={generate} disabled={!aiFile || !course || aiState === "working"} className="btn btn-solid">
+        <button type="button" onClick={generate} disabled={(!aiFile && !localFile) || !course || aiState === "working"} className="btn btn-solid">
           {aiState === "working" && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
           {aiState === "working" ? t.aiWorking : t.aiGenerate}
         </button>
