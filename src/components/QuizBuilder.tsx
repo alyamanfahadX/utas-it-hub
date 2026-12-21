@@ -1,13 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { CourseOption } from "@/components/ContributeForm";
+import { Field, type CourseOption } from "@/components/ContributeForm";
 import type { Dict } from "@/lib/i18n";
 import { emptyQuestion, isComplete, parseQuestions, type DraftQuestion } from "@/lib/quizParse";
 import { supabase, type Resource } from "@/lib/supabase";
-import { SparkIcon } from "@/components/icons";
 
 const letters = ["A", "B", "C", "D", "E", "F"];
-const input = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-slate-100";
 
 /** Team-only quiz builder: quizzes are published right away by userId. */
 export type EditableQuiz = { id: string; course_code: string; title: string; description: string | null; questions: DraftQuestion[] };
@@ -133,112 +131,83 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
   }
 
   return (
-    <form onSubmit={onSubmit} className="card space-y-5 p-6 sm:p-8">
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">{t.course}</span>
-        <select name="course" required value={course} onChange={(e) => setCourse(e.target.value)} className={input}>
+    <form onSubmit={onSubmit} className="space-y-6">
+      <Field label={t.course}>
+        <select name="course" required value={course} onChange={(e) => setCourse(e.target.value)} className="field">
           <option value="" disabled>{t.chooseCourse}</option>
-          {courses.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
+          {courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
         </select>
-      </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">{t.quizTitle}</span>
-        <input name="title" required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" className={input} />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-semibold text-slate-700">{t.description}</span>
-        <textarea name="description" maxLength={1000} rows={2} defaultValue={editing?.description ?? ""} dir="auto" className={input} />
-      </label>
+      </Field>
+      <Field label={t.quizTitle}><input name="title" required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" className="field" /></Field>
+      <Field label={t.description}><textarea name="description" maxLength={1000} rows={2} defaultValue={editing?.description ?? ""} dir="auto" className="field" /></Field>
 
-      <div className="space-y-3 rounded-xl bg-slate-900 p-5 text-white">
-        <div className="flex items-center gap-2">
-          <SparkIcon className="h-5 w-5" />
-          <span className="font-bold">{t.aiTitle}</span>
+      <section aria-labelledby="ai-title" className="space-y-4 rounded-md bg-wash p-5 sm:p-7">
+        <div>
+          <h3 id="ai-title" className="text-lg">{t.aiTitle}</h3>
+          <p className="mt-1 text-soft">{t.aiHint}</p>
         </div>
-        <p className="text-sm text-white/80">{t.aiHint}</p>
-        {!course ? (
-          <p className="rounded-lg bg-white/10 px-3 py-2 text-sm">{t.aiPickCourse}</p>
-        ) : files.length === 0 ? (
-          <p className="rounded-lg bg-white/10 px-3 py-2 text-sm">{t.aiNoFiles}</p>
+        {!course || files.length === 0 ? (
+          <p className="font-semibold">{course ? t.aiNoFiles : t.aiPickCourse}</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-            <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} className="rounded-xl border-0 bg-white px-3 py-2.5 text-slate-800">
+            <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} aria-label={t.pdfFile} className="field min-w-0">
               {files.map((f) => (
-                <option key={f.id} value={f.id}>{t.kindLabels[f.kind]} · {f.title}{f.status === "pending" ? ` (${t.pending})` : ""}</option>
+                <option key={f.id} value={f.id}>{t.kindLabels[f.kind]}: {f.title}{f.status === "pending" ? ` (${t.pending})` : ""}</option>
               ))}
             </select>
-            <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="rounded-xl border-0 bg-white px-3 py-2.5 text-slate-800">
+            <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="field sm:w-auto">
               {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {t.aiQuestions}</option>)}
             </select>
-            <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="rounded-xl border-0 bg-white px-3 py-2.5 text-slate-800">
+            <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="field sm:w-auto">
               <option value="auto">{t.aiLangAuto}</option>
               <option value="ar">العربية</option>
               <option value="en">English</option>
             </select>
           </div>
         )}
-        <button type="button" onClick={generate} disabled={!aiFile || !course || aiState === "working"}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 font-semibold text-slate-900 transition hover:bg-slate-100 disabled:opacity-60">
-          {aiState === "working" ? (
-            <><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />{t.aiWorking}</>
-          ) : (
-            <><SparkIcon className="h-4 w-4" />{t.aiGenerate}</>
-          )}
+        <button type="button" onClick={generate} disabled={!aiFile || !course || aiState === "working"} className="btn btn-solid">
+          {aiState === "working" && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
+          {aiState === "working" ? t.aiWorking : t.aiGenerate}
         </button>
-        {aiState === "error" && <p className="rounded-lg bg-rose-500/20 px-3 py-2 text-sm">{aiError}</p>}
-        <p className="text-xs text-white/70">{t.aiReview}</p>
-      </div>
+        {aiState === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{aiError}</p>}
+        <p className="text-sm text-soft">{t.aiReview}</p>
+      </section>
 
-      <details className="rounded-xl border border-dashed border-brand-500/40 bg-brand-50/50 p-4">
-        <summary className="cursor-pointer text-sm font-medium text-slate-700">{t.aiOrPaste}</summary>
-        <div className="mt-3">
-        <p className="mb-2 text-sm font-medium text-slate-700">{t.pasteHint}</p>
-        <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} dir="auto" placeholder={t.pastePlaceholder.replace(/\\n/g, "\n")} className={`${input} text-sm`} />
-        <button type="button" onClick={importPasted} disabled={!paste.trim()} className="mt-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t.importQuestions}</button>
-        </div>
+      <details className="rounded-md border-[1.5px] border-line p-5">
+        <summary className="font-semibold">{t.aiOrPaste}</summary>
+        <p className="mb-2 mt-3 text-soft">{t.pasteHint}</p>
+        <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} dir="auto" aria-label={t.aiOrPaste} placeholder={t.pastePlaceholder.replace(/\\n/g, "\n")} className="field" />
+        <button type="button" onClick={importPasted} disabled={!paste.trim()} className="btn btn-line btn-small mt-2">{t.importQuestions}</button>
       </details>
 
-      <p className="text-sm text-slate-500">{t.markCorrect}</p>
+      <p className="text-soft">{t.markCorrect}</p>
       {questions.map((q, i) => (
-        <fieldset key={i} className={`space-y-3 rounded-xl border p-4 ${isComplete(q) ? "border-slate-200" : "border-amber-300"}`}>
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-brand-600">{t.question} {i + 1}</span>
-            <div className="flex items-center gap-3">
-              {i > 0 && (
-                <button type="button" onClick={() => move(i, -1)} aria-label={t.moveUp} title={t.moveUp} className="text-slate-500 hover:text-brand-600">↑</button>
-              )}
-              {i < questions.length - 1 && (
-                <button type="button" onClick={() => move(i, 1)} aria-label={t.moveDown} title={t.moveDown} className="text-slate-500 hover:text-brand-600">↓</button>
-              )}
-              {questions.length > 1 && (
-                <button type="button" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-rose-600 hover:underline">{t.removeQuestion}</button>
-              )}
-            </div>
-          </div>
-          <textarea value={q.question} onChange={(e) => update(i, { question: e.target.value })} placeholder={t.questionText} rows={2} dir="auto" className={input} />
+        <fieldset key={i} className={`space-y-3 rounded-md border-[1.5px] p-5 ${isComplete(q) || !(q.question + q.options.join("")).trim() ? "border-line" : "border-[#f1b721]"}`}>
+          <legend className="px-2 text-lg font-bold">{t.question} {i + 1}</legend>
+          <textarea value={q.question} onChange={(e) => update(i, { question: e.target.value })} placeholder={t.questionText} aria-label={t.questionText} rows={2} dir="auto" className="field" />
           {q.options.map((o, k) => (
-            <div key={k} className="flex items-center gap-2">
-              <input type="radio" name={`correct-${i}`} checked={q.correct === k} onChange={() => update(i, { correct: k })} className="h-5 w-5 accent-emerald-600" aria-label={t.markCorrect} />
-              <span className="w-5 text-sm font-bold text-slate-400">{letters[k]}</span>
-              <input value={o} onChange={(e) => update(i, { options: q.options.map((x, j) => (j === k ? e.target.value : x)) })} placeholder={`${t.option} ${letters[k]}`} dir="auto"
-                className={`${input} ${q.correct === k ? "border-emerald-400 bg-emerald-50" : ""}`} />
+            <div key={k} className="flex items-center gap-2.5">
+              <label className="cursor-pointer">
+                <input type="radio" name={`correct-${i}`} checked={q.correct === k} onChange={() => update(i, { correct: k })} className="peer sr-only" aria-label={`${t.markCorrect} ${letters[k]}`} />
+                <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink/40 font-bold leading-none hover:border-ink peer-checked:border-good peer-checked:bg-good peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue">{letters[k]}</span>
+              </label>
+              <input value={o} onChange={(e) => update(i, { options: q.options.map((x, j) => (j === k ? e.target.value : x)) })} placeholder={`${t.option} ${letters[k]}`} aria-label={`${t.option} ${letters[k]}`} dir="auto" className="field" />
             </div>
           ))}
-          {q.options.length < 6 && (
-            <button type="button" onClick={() => update(i, { options: [...q.options, ""] })} className="text-sm text-brand-600 hover:underline">+ {t.addOption}</button>
-          )}
-          <input value={q.explanation} onChange={(e) => update(i, { explanation: e.target.value })} placeholder={t.explanationOptional} dir="auto" className={input} />
+          <input value={q.explanation} onChange={(e) => update(i, { explanation: e.target.value })} placeholder={t.explanationOptional} aria-label={t.explanationOptional} dir="auto" className="field" />
+          <div className="flex flex-wrap gap-2 pt-1">
+            {q.options.length < 6 && <button type="button" onClick={() => update(i, { options: [...q.options, ""] })} className="btn btn-line btn-small">{t.addOption}</button>}
+            {i > 0 && <button type="button" onClick={() => move(i, -1)} className="btn btn-line btn-small">{t.moveUp}</button>}
+            {i < questions.length - 1 && <button type="button" onClick={() => move(i, 1)} className="btn btn-line btn-small">{t.moveDown}</button>}
+            {questions.length > 1 && <button type="button" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="btn btn-small bg-bad-wash text-bad hover:bg-bad hover:text-white">{t.removeQuestion}</button>}
+          </div>
         </fieldset>
       ))}
-      <button type="button" onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])} className="w-full rounded-xl border-2 border-dashed border-slate-300 py-3 font-semibold text-slate-600 hover:border-brand-500 hover:text-brand-600">
-        + {t.addQuestion}
-      </button>
+      <button type="button" onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])} className="btn btn-line w-full">{t.addQuestion}</button>
 
-      {state === "error" && <p className="text-rose-700">{t.error}</p>}
-      {state === "done" && <p className="text-emerald-700">{editing ? t.quizSaved : t.quizPublished}</p>}
-      <button disabled={state === "sending"} className="w-full rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
-        {state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}
-      </button>
+      {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{t.quizError}</p>}
+      {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-semibold text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
+      <button disabled={state === "sending"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>
     </form>
   );
 }

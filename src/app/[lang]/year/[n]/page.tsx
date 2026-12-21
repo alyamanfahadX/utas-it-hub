@@ -1,14 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import CourseGrid from "@/components/CourseGrid";
-import PageHeader, { Container } from "@/components/PageHeader";
-import TrackIcon from "@/components/TrackIcon";
-import { ArrowIcon } from "@/components/icons";
+import PageHead from "@/components/PageHead";
+import SemesterTiles from "@/components/SemesterTiles";
 import { coursesBySemester, levels, tracksForYear, years } from "@/lib/catalog";
+import { getContentCounts } from "@/lib/content";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
 export function generateStaticParams() {
   return locales.flatMap((lang) => years.map((n) => ({ lang, n: String(n) })));
+}
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/year/[n]">): Promise<Metadata> {
+  const { lang, n } = await params;
+  return isLocale(lang) ? { title: `${getDict(lang).year} ${n}` } : {};
 }
 
 export default async function YearPage({ params }: PageProps<"/[lang]/year/[n]">) {
@@ -17,41 +22,30 @@ export default async function YearPage({ params }: PageProps<"/[lang]/year/[n]">
   if (!isLocale(lang) || !years.includes(year)) notFound();
   const t = getDict(lang);
   const majors = tracksForYear(year);
-  const single = majors.length === 1;
+  const counts = getContentCounts();
   return (
     <>
-      <PageHeader crumbs={[{ label: t.navHome, href: `/${lang}` }, { label: `${t.year} ${year}` }]}>
-        <p className="text-sm text-slate-500"><span dir="ltr">{levels[year]}</span></p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{t.year} {year}</h1>
-        {single && <p className="mt-2 text-slate-500"><bdi>{majors[0].en}</bdi></p>}
-      </PageHeader>
-      <Container className="py-8">
-        {single ? (
-          <CourseGrid lang={lang} t={t} semesters={coursesBySemester(year, majors[0].slug)} />
-        ) : (
-          <>
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">{t.chooseMajor}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {majors.map((m) => {
-                const count = coursesBySemester(year, m.slug).reduce((a, [, l]) => a + l.length, 0);
-                return (
-                  <Link key={m.slug} href={`/${lang}/year/${year}/${m.slug}`} className="card card-hover group flex flex-col p-5">
-                    <div className="flex items-center justify-between">
-                      <TrackIcon name={m.icon} />
-                      <span className="text-xs text-slate-400"><span className="font-mono">{count}</span> {t.courses}</span>
-                    </div>
-                    <h3 className="mt-4 font-semibold text-slate-900"><bdi>{m.en}</bdi></h3>
-                    <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{lang === "ar" ? m.descAr : m.descEn}</p>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-slate-700 group-hover:text-slate-900">
-                      {t.browse}<ArrowIcon className="h-4 w-4" />
-                    </span>
-                  </Link>
-                );
-              })}
+      <PageHead title={`${t.year} ${year}`}><p lang="en"><bdi>{levels[year]}</bdi></p></PageHead>
+      {majors.length > 1 && (
+        <nav aria-label={t.chooseMajor} className="page mt-6">
+          <ul className="flex flex-wrap gap-2">
+            {majors.map((m) => <li key={m.slug}><a href={`#${m.slug}`} lang="en" className="btn btn-line">{m.en}</a></li>)}
+          </ul>
+        </nav>
+      )}
+      <div className="page mt-10 space-y-14">
+        {majors.map((m) => (
+          <section key={m.slug} id={m.slug} aria-labelledby={`${m.slug}-title`} className="scroll-mt-6 border-t-[1.5px] border-line pt-8">
+            <div className="mb-6">
+              <h2 id={`${m.slug}-title`} className="text-xl">
+                <Link href={`/${lang}/year/${year}/${m.slug}`} className="hover:text-blue"><bdi lang="en">{m.en}</bdi></Link>
+              </h2>
+              <p className="mt-1 text-soft">{lang === "ar" ? m.descAr : m.descEn}</p>
             </div>
-          </>
-        )}
-      </Container>
+            <SemesterTiles lang={lang} t={t} semesters={coursesBySemester(year, m.slug)} counts={counts} />
+          </section>
+        ))}
+      </div>
     </>
   );
 }

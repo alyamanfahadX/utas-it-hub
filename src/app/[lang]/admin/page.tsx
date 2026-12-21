@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import AdminPanel from "@/components/AdminPanel";
+import PageHead from "@/components/PageHead";
 import { courses } from "@/lib/catalog";
 import { getDict, isLocale } from "@/lib/i18n";
 
@@ -11,9 +12,9 @@ export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) 
   const t = getDict(lang);
   const options = courses.map((c) => ({ code: c.code, label: c.en }));
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{t.admin}</h1>
-      <AdminPanel t={t} courses={options} />
-    </div>
+    <>
+      <PageHead title={t.admin} />
+      <div className="page mt-8"><AdminPanel t={t} courses={options} /></div>
+    </>
   );
 }

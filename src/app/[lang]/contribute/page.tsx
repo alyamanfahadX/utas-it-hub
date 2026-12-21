@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ContributeForm from "@/components/ContributeForm";
-import PageHeader, { Container } from "@/components/PageHeader";
+import PageHead from "@/components/PageHead";
 import { courses } from "@/lib/catalog";
 import { getDict, isLocale } from "@/lib/i18n";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/contribute">): Promise<Metadata> {
+  const { lang } = await params;
+  return isLocale(lang) ? { title: getDict(lang).contribute } : {};
+}
 
 export default async function ContributePage({ params }: PageProps<"/[lang]/contribute">) {
   const { lang } = await params;
@@ -12,15 +18,23 @@ export default async function ContributePage({ params }: PageProps<"/[lang]/cont
   const options = courses.map((c) => ({ code: c.code, label: c.en }));
   return (
     <>
-      <PageHeader crumbs={[{ label: t.navHome, href: `/${lang}` }, { label: t.contribute }]}>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{t.contribute}</h1>
-        <p className="mt-2 max-w-2xl text-slate-500">{t.contributeIntro}</p>
-      </PageHeader>
-      <Container className="max-w-2xl py-8">
-        <Suspense>
-          <ContributeForm t={t} courses={options} />
+      <PageHead title={t.contribute}><p className="text-lg">{t.contributeIntro}</p></PageHead>
+      <div className="page mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,42rem)_1fr]">
+        <Suspense fallback={<div className="h-[40rem] rounded-md bg-wash" aria-hidden />}>
+          <ContributeForm t={t} courses={options} lang={lang} />
         </Suspense>
-      </Container>
+        <section aria-labelledby="next" className="lg:max-w-sm">
+          <h2 id="next" className="text-lg">{t.afterSend}</h2>
+          <ol className="mt-4 space-y-4">
+            {[t.afterSend1, t.afterSend2, t.afterSend3].map((step, i) => (
+              <li key={i} className="flex gap-4">
+                <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink font-bold leading-none tabular-nums">{i + 1}</span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
     </>
   );
 }
