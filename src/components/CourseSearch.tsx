@@ -1,41 +1,81 @@
 "use client";
-import Link from "next/link";
-import { useState } from "react";
-import { ArrowIcon, SearchIcon } from "@/components/icons";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { SearchIcon } from "@/components/icons";
+import { familyOf } from "@/lib/family";
 
-type Item = { code: string; en: string; ar: string };
+export type SearchItem = { code: string; en: string; ar: string; year: number };
 
-export default function CourseSearch({ items, lang, placeholder, noResults }: {
-  items: Item[]; lang: "ar" | "en"; placeholder: string; noResults: string;
+/** Course search in the header. "/" focuses it from anywhere; arrows and Enter pick a result. */
+export default function CourseSearch({ items, lang, label, placeholder, noResults, yearLabel }: {
+  items: SearchItem[]; lang: string; label: string; placeholder: string; noResults: string; yearLabel: string;
 }) {
   const [q, setQ] = useState("");
-  const query = q.trim().toLowerCase();
-  const hits = query
-    ? items.filter((c) => c.code.toLowerCase().includes(query) || c.en.toLowerCase().includes(query) || c.ar.includes(q.trim())).slice(0, 7)
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const id = useId();
+
+  const raw = q.trim();
+  const words = raw.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length
+    ? items.filter((c) => { const hay = `${c.code} ${c.en} ${c.ar}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 8)
     : [];
+  const shown = open && words.length > 0;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      const box = input.current;
+      if (!box || box.offsetParent === null) return;
+      e.preventDefault();
+      box.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function go(code: string) {
+    setQ("");
+    setOpen(false);
+    input.current?.blur();
+    router.push(`/${lang}/course/${code}`);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") { setQ(""); setOpen(false); return; }
+    if (!hits.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % hits.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a - 1 + hits.length) % hits.length); }
+    else if (e.key === "Enter") { e.preventDefault(); go(hits[Math.min(active, hits.length - 1)].code); }
+  }
+
   return (
-    <div className="relative">
-      <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-2xl shadow-brand-900/30 ring-1 ring-white/20 focus-within:ring-4 focus-within:ring-white/30">
-        <SearchIcon className="h-5 w-5 shrink-0 text-slate-400" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={placeholder}
-          className="w-full bg-transparent text-base text-slate-800 outline-none placeholder:text-slate-400"
-        />
-      </div>
-      {query && (
-        <ul className="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 text-start shadow-2xl">
-          {hits.length === 0 && <li className="px-4 py-3 text-slate-500">{noResults}</li>}
-          {hits.map((c) => (
-            <li key={c.code}>
-              <Link href={`/${lang}/course/${c.code}`} className="group flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-slate-700 hover:bg-brand-50">
-                <span className="flex items-center gap-3">
-                  <span dir="ltr" className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 group-hover:bg-white">{c.code}</span>
-                  <span className="font-medium" dir="ltr">{c.en}</span>
-                </span>
-                <ArrowIcon className="h-4 w-4 text-slate-300 group-hover:text-brand-600" />
-              </Link>
+    <div role="search" className="relative w-full" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <SearchIcon className="pointer-events-none absolute start-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-soft" />
+      <input
+        ref={input} value={q} type="text" inputMode="search" autoComplete="off" spellCheck={false}
+        onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
+        onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
+        placeholder={placeholder} aria-label={label} role="combobox" aria-autocomplete="list"
+        aria-expanded={shown} aria-controls={`${id}-list`} aria-activedescendant={shown && hits.length ? `${id}-${active}` : undefined}
+        className="field ps-11"
+      />
+      {shown && (
+        <ul id={`${id}-list`} role="listbox" aria-label={label}
+          className="absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-lg border-[1.5px] border-ink bg-white py-1.5">
+          {hits.length === 0 && <li className="px-4 py-2.5 text-soft">{noResults}</li>}
+          {hits.map((c, i) => (
+            <li key={c.code} id={`${id}-${i}`} role="option" aria-selected={i === active} data-fam={familyOf(c.code)}
+              onPointerMove={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => go(c.code)}
+              className={`flex cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-wash" : ""}`}>
+              <span className="notebook h-7 w-5.5 shrink-0 bg-cover-fam" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold leading-tight"><bdi lang="en">{c.en}</bdi></span>
+                <span className="block text-sm leading-tight text-soft"><bdi lang="en">{c.code}</bdi>{lang === "ar" ? "، " : ", "}{yearLabel} {c.year}</span>
+              </span>
             </li>
           ))}
         </ul>

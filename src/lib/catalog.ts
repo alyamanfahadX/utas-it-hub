@@ -6,25 +6,23 @@ type Row = {
   category: string; prerequisites: string;
 };
 
-export type TrackIcon = "book" | "code" | "database" | "shield" | "brain" | "network";
 export type Track = {
-  slug: string; en: string; ar: string; source: string;
-  icon: TrackIcon; color: string; descAr: string; descEn: string;
+  slug: string; en: string; ar: string; source: string; descAr: string; descEn: string;
 };
 
 // Add new majors/tracks here; the rest of the site follows.
 export const tracks: Track[] = [
-  { slug: "common", en: "Common Year", ar: "السنة المشتركة", source: "Common", icon: "book", color: "from-sky-500 to-blue-600",
+  { slug: "common", en: "Common Year", ar: "السنة المشتركة", source: "Common",
     descAr: "أساسيات الحوسبة والبرمجة والشبكات لكل طلاب IT", descEn: "Computing, programming and networking foundations" },
-  { slug: "software-engineering", en: "Software Engineering", ar: "هندسة البرمجيات", source: "Software Engineering", icon: "code", color: "from-indigo-500 to-violet-600",
+  { slug: "software-engineering", en: "Software Engineering", ar: "هندسة البرمجيات", source: "Software Engineering",
     descAr: "تصميم وبناء واختبار البرمجيات وتطبيقات الويب والجوال", descEn: "Design, build and test software, web and mobile apps" },
-  { slug: "information-systems", en: "Information Systems", ar: "نظم المعلومات", source: "Information Systems", icon: "database", color: "from-emerald-500 to-teal-600",
+  { slug: "information-systems", en: "Information Systems", ar: "نظم المعلومات", source: "Information Systems",
     descAr: "قواعد البيانات وأنظمة المؤسسات وتحليل الأعمال", descEn: "Databases, enterprise systems and business analysis" },
-  { slug: "cyber-security", en: "Cyber & Information Security", ar: "الأمن السيبراني", source: "Cyber & Information Security", icon: "shield", color: "from-rose-500 to-red-600",
+  { slug: "cyber-security", en: "Cyber & Information Security", ar: "الأمن السيبراني", source: "Cyber & Information Security",
     descAr: "التشفير والاختراق الأخلاقي والتحقيق الجنائي الرقمي", descEn: "Cryptography, ethical hacking and digital forensics" },
-  { slug: "data-science-ai", en: "Data Science & AI", ar: "علم البيانات والذكاء الاصطناعي", source: "Data Science & AI", icon: "brain", color: "from-amber-500 to-orange-600",
+  { slug: "data-science-ai", en: "Data Science & AI", ar: "علم البيانات والذكاء الاصطناعي", source: "Data Science & AI",
     descAr: "تعلم الآلة والتعلم العميق والبيانات الضخمة", descEn: "Machine learning, deep learning and big data" },
-  { slug: "network-computing", en: "Network Computing", ar: "حوسبة الشبكات", source: "Network Computing", icon: "network", color: "from-cyan-500 to-sky-600",
+  { slug: "network-computing", en: "Network Computing", ar: "حوسبة الشبكات", source: "Network Computing",
     descAr: "التوجيه والتحويل وإنترنت الأشياء", descEn: "Routing, switching and the Internet of Things" },
 ];
 
@@ -82,6 +80,12 @@ export function coursesBySemester(year: number, trackSlug: string) {
 }
 
 export const majors = tracks.filter((t) => t.slug !== "common");
+
+/** Every code named in a course's prerequisites, "A or B" alternatives included. */
+export const prerequisiteCodes = (c: Course) => c.prerequisites.flatMap((p) => p.split(" or ")).map((p) => p.trim());
+
+/** Courses that list this one as a prerequisite. */
+export const unlockedBy = (code: string) => courses.filter((c) => prerequisiteCodes(c).includes(code));
 
 /** Link to where a course is listed: its first year/major. */
 export const courseHome = (c: Course, lang: string) => {

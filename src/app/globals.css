@@ -1,30 +1,97 @@
 @import "tailwindcss";
 
+/*
+ * Design system: "notebooks".
+ * A course is a notebook. Its cover colour says which subject family it belongs to
+ * (see `families` in src/lib/family.ts) and is the only place strong colour is used.
+ * Everything else is ink on white. Set data-fam="software" on an element, then use
+ * bg-cover-fam / text-on-fam inside it.
+ */
 @theme {
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-900: #1e1b4b;
+  --font-sans: var(--font-beiruti), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #171c46;
+  --color-soft: #4a5078;
+  --color-line: #dce0eb;
+  --color-wash: #f2f4f9;
+  --color-blue: #2b4fb0;
+  --color-good: #14713f;
+  --color-good-wash: #e4f3ea;
+  --color-bad: #b3261e;
+  --color-bad-wash: #fcebe9;
+
+  /* Beiruti draws small on the body, so every step sits a little above Tailwind's. */
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.1875rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.625rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 2.125rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2.75rem;
+  --text-3xl--line-height: 1.12;
+  --text-4xl: 3.75rem;
+  --text-4xl--line-height: 1.08;
+}
+
+@theme inline {
+  --color-cover-fam: var(--fam);
+  --color-on-fam: var(--on-fam);
 }
 
 @layer base {
+  :root { --fam: #c9d3e6; --on-fam: #171c46; color-scheme: light; }
+  [data-fam="software"] { --fam: #2b4fb0; --on-fam: #ffffff; }
+  [data-fam="data"] { --fam: #c8470f; --on-fam: #ffffff; }
+  [data-fam="security"] { --fam: #7a2348; --on-fam: #ffffff; }
+  [data-fam="systems"] { --fam: #0e7a78; --on-fam: #ffffff; }
+  [data-fam="business"] { --fam: #c3cc4a; --on-fam: #171c46; }
+  [data-fam="math"] { --fam: #f1b721; --on-fam: #171c46; }
+  [data-fam="general"] { --fam: #c9d3e6; --on-fam: #171c46; }
+
   html { scroll-behavior: smooth; }
-  body { @apply bg-slate-50 text-slate-800 antialiased; }
-  ::selection { @apply bg-brand-100 text-brand-900; }
+  body { @apply bg-white text-base text-ink antialiased; word-spacing: 0.06em; }
+  h1, h2, h3 { @apply font-bold; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: #f1b721; color: #171c46; }
+  :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  /* An empty dir="auto" field counts as left to right, which would strand Arabic placeholders. */
+  [dir="rtl"] [dir="auto"]:placeholder-shown { direction: rtl; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
 }
 
-@utility card {
-  @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+@utility page {
+  @apply mx-auto w-full max-w-[1360px] px-4 sm:px-8;
 }
-@utility card-hover {
-  @apply transition duration-200 hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-[0_12px_30px_-12px_rgba(79,70,229,0.35)];
+/* Bound edge square, open edge rounded: the notebook silhouette, in both directions. */
+@utility notebook {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
 }
-@utility hero-grid {
-  background-image:
-    linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px);
-  background-size: 32px 32px;
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-base font-semibold leading-tight transition-colors disabled:opacity-45;
+}
+@utility btn-solid {
+  @apply bg-ink text-white enabled:hover:bg-blue [a&]:hover:bg-blue;
+}
+@utility btn-line {
+  @apply border-[1.5px] border-ink/25 bg-white text-ink hover:border-ink;
+}
+@utility btn-small {
+  @apply min-h-9 px-3.5 py-1 text-sm;
+}
+@utility field {
+  @apply min-h-12 w-full rounded-lg border-[1.5px] border-ink/25 bg-white px-3.5 py-2 text-base text-ink outline-none transition-colors placeholder:text-soft/80 hover:border-ink/50 focus:border-blue focus:ring-3 focus:ring-blue/20;
+}
+@utility link {
+  @apply font-semibold text-blue underline decoration-blue/35 decoration-[1.5px] underline-offset-4 hover:decoration-blue;
 }

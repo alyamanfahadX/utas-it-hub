@@ -1,55 +1,44 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Beiruti } from "next/font/google";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
-import { UploadIcon } from "@/components/icons";
+import SiteHeader from "@/components/SiteHeader";
+import { courses, years } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
-const plex = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex",
-  display: "swap",
-});
+// One family for both scripts. It was drawn for street signs, so long course names stay readable in narrow tiles.
+const beiruti = Beiruti({ subsets: ["arabic", "latin"], variable: "--font-beiruti", display: "swap" });
 
-export const metadata: Metadata = {
-  title: "UTAS IT Hub",
-  description: "Summaries, slides and questions for UTAS IT students",
-};
+export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  const t = getDict(isLocale(lang) ? lang : "ar");
+  return { title: { default: `${t.siteName}: ${t.homeTitle}`, template: `%s | ${t.siteName}` }, description: t.tagline };
+}
 
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
 }
 
+const searchItems = courses.map(({ code, en, ar, offerings }) => ({ code, en, ar, year: Math.min(...offerings.map((o) => o.year)) }));
+
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
-  const other = lang === "ar" ? "en" : "ar";
   return (
-    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${plex.variable} h-full`}>
-      <body className="flex min-h-full flex-col font-sans">
-        <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-lg">
-          <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-            <Link href={`/${lang}`} className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-brand-500/30">IT</span>
-              <span className="text-lg font-bold tracking-tight text-slate-900" dir="ltr">UTAS <span className="text-brand-600">IT Hub</span></span>
-            </Link>
-            <div className="flex items-center gap-2">
-              <Link href={`/${lang}/contribute`} className="hidden items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 sm:inline-flex">
-                <UploadIcon className="h-4 w-4" />{t.contribute}
-              </Link>
-              <Link href={`/${other}`} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100">{t.switchLang}</Link>
-            </div>
-          </nav>
-        </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6">
-            <span dir="ltr" className="font-semibold text-slate-700">UTAS IT Hub</span>
-            <span className="text-center">{t.footer}</span>
-            <Link href={`/${lang}/contribute`} className="text-brand-600 hover:underline">{t.contribute}</Link>
+    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${beiruti.variable} h-full`} data-scroll-behavior="smooth">
+      <body className="flex min-h-full flex-col">
+        <a href="#main" className="btn btn-solid absolute start-4 top-2 z-50 -translate-y-24 focus:translate-y-0">{t.skip}</a>
+        <SiteHeader lang={lang} t={t} years={years} items={searchItems} />
+        <main id="main" className="flex-1 pb-20">{children}</main>
+        <footer className="bg-ink text-white">
+          <div className="page flex flex-col justify-between gap-x-10 gap-y-3 py-8 sm:flex-row sm:items-center">
+            <p className="max-w-xl">{t.footer}</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+              {years.map((n) => <li key={n}><Link href={`/${lang}/year/${n}`} className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">{t.year} {n}</Link></li>)}
+              <li><Link href={`/${lang}/contribute`} className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">{t.contribute}</Link></li>
+            </ul>
           </div>
         </footer>
       </body>
