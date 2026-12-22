@@ -1,4 +1,5 @@
-export type DraftQuestion = { question: string; options: string[]; correct: number; explanation: string };
+/** `id` is set once a question is saved, so an edit keeps its reports and students' progress. */
+export type DraftQuestion = { id?: string; question: string; options: string[]; correct: number; explanation: string };
 
 export const emptyQuestion = (): DraftQuestion => ({ question: "", options: ["", "", "", ""], correct: -1, explanation: "" });
 

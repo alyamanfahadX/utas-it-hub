@@ -10,17 +10,19 @@ const aiExts = ["pdf", "pptx", "docx", "xlsx", "txt", "png", "jpg", "jpeg", "web
 
 const letters = ["A", "B", "C", "D", "E", "F"];
 
-/** Team-only quiz builder: quizzes are published right away by userId. */
 export type EditableQuiz = { id: string; course_code: string; title: string; description: string | null; questions: DraftQuestion[] };
 
-export default function QuizBuilder({ t, courses, defaultCourse, userId, editing, onSaved }: {
-  t: Dict; courses: CourseOption[]; defaultCourse?: string; userId: string;
+/** Team-only quiz builder: a saved quiz is published right away. */
+export default function QuizBuilder({ t, courses, defaultCourse, editing, onSaved }: {
+  t: Dict; courses: CourseOption[]; defaultCourse?: string;
   /** When set, the builder edits this published quiz instead of creating a new one. */
   editing?: EditableQuiz; onSaved?: () => void;
 }) {
   const [questions, setQuestions] = useState<DraftQuestion[]>(editing?.questions.length ? editing.questions : [emptyQuestion()]);
   const [paste, setPaste] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [newId, setNewId] = useState(() => crypto.randomUUID());
+  const [incomplete, setIncomplete] = useState<number[]>([]);
   const [course, setCourse] = useState(editing?.course_code ?? defaultCourse ?? "");
   const [title, setTitle] = useState(editing?.title ?? "");
   const [files, setFiles] = useState<Pick<Resource, "id" | "title" | "kind" | "status">[]>([]);
@@ -104,44 +106,38 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
     e.preventDefault();
     const formEl = e.currentTarget;
     const f = new FormData(formEl);
-    const ready = questions.filter(isComplete);
-    if (ready.length === 0 || ready.length !== questions.length) { setState("error"); return; }
+    const missing = questions.flatMap((q, i) => (isComplete(q) ? [] : [i]));
+    setIncomplete(missing);
+    if (missing.length > 0) {
+      setState("idle");
+      document.getElementById(`draft-${missing[0]}`)?.scrollIntoView({ block: "center" });
+      return;
+    }
     setState("sending");
     try {
-      const id = editing?.id ?? crypto.randomUUID();
-      const now = new Date().toISOString();
-      const fields = {
-        course_code: String(f.get("course")),
-        title: String(f.get("title")).trim(),
-        description: String(f.get("description") ?? "").trim() || null,
-      };
-      if (editing) {
-        const { error } = await supabase.from("quizzes").update(fields).eq("id", id);
-        if (error) throw error;
-        const { error: de } = await supabase.from("quiz_questions").delete().eq("quiz_id", id);
-        if (de) throw de;
-      } else {
-        const { error } = await supabase.from("quizzes").insert({
-          id, ...fields, status: "approved", created_by: userId, reviewed_by: userId, reviewed_at: now,
-        });
-        if (error) throw error;
-      }
-      const rows = ready.map((q, position) => {
-        const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
-        return {
-          quiz_id: id,
-          position,
-          question: q.question.trim(),
-          options: kept.map((x) => x.o),
-          correct_index: kept.findIndex((x) => x.i === q.correct),
-          explanation: q.explanation.trim() || null,
-        };
+      const ready = questions.map((q) => ({ ...q, id: q.id ?? crypto.randomUUID() }));
+      // One call saves everything or nothing, so a dropped connection can't empty a live quiz.
+      const { error } = await supabase.rpc("save_quiz", {
+        p_id: editing?.id ?? newId,
+        p_course: String(f.get("course")),
+        p_title: String(f.get("title")).trim(),
+        p_description: String(f.get("description") ?? "").trim() || null,
+        p_questions: ready.map((q) => {
+          const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
+          return {
+            id: q.id,
+            question: q.question.trim(),
+            options: kept.map((x) => x.o),
+            correct_index: kept.findIndex((x) => x.i === q.correct),
+            explanation: q.explanation.trim() || null,
+          };
+        }),
       });
-      const { error: qe } = await supabase.from("quiz_questions").insert(rows);
-      if (qe) throw qe;
+      if (error) throw error;
       setState("done");
       onSaved?.();
-      if (editing) return;
+      if (editing) { setQuestions(ready); return; }
+      setNewId(crypto.randomUUID());
       setQuestions([emptyQuestion()]);
       setTitle("");
       formEl.reset();
@@ -220,7 +216,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
 
       <p className="text-soft">{t.markCorrect}</p>
       {questions.map((q, i) => (
-        <fieldset key={i} className={`space-y-3 rounded-md border-[1.5px] p-5 ${isComplete(q) || !(q.question + q.options.join("")).trim() ? "border-line" : "border-ribbon"}`}>
+        <fieldset key={i} id={`draft-${i}`} className={`space-y-3 rounded-xl border-[1.5px] p-5 ${isComplete(q) || !(q.question + q.options.join("")).trim() ? "border-line" : "border-ribbon"}`}>
           <legend className="px-2 text-lg font-bold">{t.question} {i + 1}</legend>
           <textarea value={q.question} onChange={(e) => update(i, { question: e.target.value })} placeholder={t.questionText} aria-label={t.questionText} rows={2} dir="auto" className="field" />
           {q.options.map((o, k) => (
@@ -243,7 +239,8 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
       ))}
       <button type="button" onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])} className="btn btn-line w-full">{t.addQuestion}</button>
 
-      {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizError}</p>}
+      {incomplete.length > 0 && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizIncomplete.replace("{list}", incomplete.map((i) => i + 1).join(t.listJoin))}</p>}
+      {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizSaveFailed}</p>}
       {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
       <button disabled={state === "sending"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>
     </form>

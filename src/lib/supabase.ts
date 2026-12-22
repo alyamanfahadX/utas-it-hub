@@ -45,6 +45,9 @@ export type QuizQuestion = {
   explanation: string | null;
 };
 
+export const reportReasons = ["wrong_answer", "unclear", "typo", "other"] as const;
+export type ReportReason = (typeof reportReasons)[number];
+
 // Extension -> mime type for every format the bucket accepts.
 export const acceptedTypes: Record<string, string> = {
   pdf: "application/pdf",

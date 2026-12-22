@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileBadge, QuizBadge } from "@/components/FileBadge";
 import { DownloadIcon } from "@/components/icons";
+import { QuizLink, QuizStatus } from "@/components/QuizStatus";
 import { getCourseContent } from "@/lib/content";
 import { formatDate, formatSize } from "@/lib/format";
 import { countOf, type Dict, type Locale } from "@/lib/i18n";
@@ -38,9 +39,9 @@ export default async function CourseContent({ code, lang, t }: { code: string; l
                 <QuizBadge label={t.quiz} />
                 <div className="min-w-0 flex-1">
                   <h3 className="font-medium leading-normal [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></h3>
-                  <p className="text-sm text-soft">{countOf(lang, "question", q.quiz_questions[0]?.count ?? 0)}</p>
+                  <p className="flex flex-wrap gap-x-4 text-sm text-soft"><span>{countOf(lang, "question", q.quiz_questions[0]?.count ?? 0)}</span><QuizStatus quizId={q.id} t={t} /></p>
                 </div>
-                <Link href={`/${lang}/quiz/${q.id}`} className="btn btn-solid max-sm:w-full">{t.startQuiz}</Link>
+                <QuizLink quizId={q.id} href={`/${lang}/quiz/${q.id}`} t={t} />
               </li>
             ))}
           </ul>

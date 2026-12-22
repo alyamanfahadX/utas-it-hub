@@ -1,130 +1,155 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CrossIcon } from "@/components/icons";
-import type { Dict } from "@/lib/i18n";
-import type { QuizQuestion } from "@/lib/supabase";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import QuizQuestion from "@/components/QuizQuestion";
+import QuizResult, { type Result } from "@/components/QuizResult";
+import QuizStart from "@/components/QuizStart";
+import { countOf, type Dict, type Locale } from "@/lib/i18n";
+import { clock, finishRun, getSaved, isRight, makeRun, signOf, updateSaved, useSaved, type Run, type RunItem } from "@/lib/quizRun";
+import type { QuizQuestion as Q } from "@/lib/supabase";
 
-const letters = ["A", "B", "C", "D", "E", "F"];
-type Answer = { picked: number | null; checked: boolean };
+/** A quiz from start to result. The sitting itself lives in the browser's storage, so it survives a closed tab. */
+export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
+  quizId: string; questions: Q[]; lang: Locale; t: Dict; backHref: string;
+}) {
+  const sign = useMemo(() => signOf(questions), [questions]);
+  const byId = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
+  const stored = useSaved(quizId);
+  const run = stored.run?.sign === sign ? stored.run : undefined;
+  const [playing, setPlaying] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
 
-/** One question at a time, with a bubble sheet that fills in as answers are checked. */
-export default function QuizPlayer({ questions, t, backHref }: { questions: QuizQuestion[]; t: Dict; backHref: string }) {
-  const blank = () => questions.map((): Answer => ({ picked: null, checked: false }));
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Answer[]>(blank);
-  const [done, setDone] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+  if (questions.length === 0) return <p className="rounded-xl bg-wash p-8 text-soft">{t.noQuizzes}</p>;
 
-  // After moving on, put keyboard and screen reader users at the new question or the result.
-  useEffect(() => { if (moved.current) heading.current?.focus(); }, [index, done]);
-  const go = (i: number, finished = false) => { moved.current = true; setIndex(i); setDone(finished); };
+  const begin = (next: Run) => {
+    updateSaved(quizId, (s) => ({ ...s, run: next }));
+    setResult(null);
+    setPlaying(true);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const beginMistakes = (ids: string[]) => begin(makeRun(questions.filter((q) => ids.includes(q.id)), { mode: "practice", scope: "mistakes", sign }));
+  const finish = (timeUp: boolean) => {
+    const last = getSaved(quizId).run;
+    if (!last) return;
+    setResult({ run: last, timeUp, ...finishRun(quizId, last, byId) });
+    setPlaying(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
 
-  if (questions.length === 0) return <p className="rounded-md bg-wash p-8 text-soft">{t.noQuizzes}</p>;
-
-  const isRight = (i: number) => answers[i].picked === questions[i].correct_index;
-  const score = questions.filter((_, i) => isRight(i)).length;
-  const pct = Math.round((score / questions.length) * 100);
-
-  const sheet = (
-    <ol className="flex flex-wrap gap-1.5">
-      {questions.map((q, i) => {
-        const { checked } = answers[i];
-        const here = !done && i === index;
-        const tone = checked ? (isRight(i) ? "border-good bg-good text-white" : "border-bad bg-bad text-white") : here ? "border-ink bg-white text-ink" : "border-[#c3c8da] bg-white text-soft";
-        const cls = `flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold leading-none tabular-nums ${tone} ${here ? "outline-2 outline-offset-2 outline-ink" : ""}`;
-        const label = `${t.question} ${i + 1}${checked ? `: ${isRight(i) ? t.correct : t.wrong}` : ""}`;
-        return (
-          <li key={q.id}>
-            {done ? <a href={`#q${i + 1}`} aria-label={label} className={cls}>{i + 1}</a>
-              : <button type="button" aria-label={label} aria-current={here ? "step" : undefined} disabled={!checked && !here && !(i > 0 && answers[i - 1].checked)}
-                onClick={() => go(i)} className={cls}>{i + 1}</button>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-
-  if (done) {
-    return (
-      <div className="max-w-3xl">
-        <div className="notebook relative bg-ink px-7 pb-9 pt-7 text-white sm:px-10 sm:pb-11 sm:pt-9">
-          <h2 ref={heading} tabIndex={-1} className="font-sans text-base font-normal text-white/80 outline-none">{t.yourScore}</h2>
-          <p className="mt-1 text-4xl font-bold tabular-nums">{score} <span className="text-2xl font-normal text-white/80">{t.outOf} {questions.length}</span></p>
-          <p className="mt-2 text-lg">{pct >= 80 ? t.great : pct >= 50 ? t.good : t.keepGoing}</p>
-          <span aria-hidden className="ribbon absolute -bottom-3 end-8 h-20 w-11 [--notch:11px]" />
-        </div>
-        <div className="mt-10">{sheet}</div>
-        <div className="mt-8 flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setAnswers(blank()); go(0); }} className="btn btn-solid">{t.retry}</button>
-          <Link href={backHref} className="btn btn-line">{t.backToCourse}</Link>
-        </div>
-        <h2 className="mt-14 text-xl">{t.reviewAnswers}</h2>
-        <div className="mt-2 divide-y divide-line">
-          {questions.map((q, i) => <div key={q.id} id={`q${i + 1}`} className="scroll-mt-4 py-8"><Question q={q} n={i + 1} t={t} answer={{ ...answers[i], checked: true }} /></div>)}
-        </div>
-      </div>
-    );
+  if (result) return <QuizResult result={result} byId={byId} t={t} backHref={backHref} onMistakes={beginMistakes} onRestart={() => setResult(null)} />;
+  if (playing && run) {
+    return <Sitting quizId={quizId} run={run} byId={byId} lang={lang} t={t} onFinish={finish} />;
   }
+  const mistakes = stored.mistakes.filter((id) => byId.has(id));
+  return (
+    <QuizStart total={questions.length} lang={lang} t={t} saved={{ ...stored, run }} mistakes={mistakes.length}
+      onStart={(mode, count) => begin(makeRun(questions, { mode, count, sign }))} onResume={() => setPlaying(true)} onMistakes={() => beginMistakes(mistakes)} />
+  );
+}
 
-  const answer = answers[index];
-  const last = index === questions.length - 1;
-  const set = (patch: Partial<Answer>) => setAnswers((a) => a.map((v, j) => (j === index ? { ...v, ...patch } : v)));
+function Sitting({ quizId, run, byId, lang, t, onFinish }: {
+  quizId: string; run: Run; byId: Map<string, Q>; lang: Locale; t: Dict; onFinish: (timeUp: boolean) => void;
+}) {
+  const exam = run.mode === "exam";
+  const item = run.items[run.index];
+  const q = byId.get(item.id)!;
+  const last = run.index === run.items.length - 1;
+  const blank = run.items.filter((i) => i.picked === null).length;
+  const [confirming, setConfirming] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const change = (fn: (r: Run) => Run) => updateSaved(quizId, (s) => (s.run ? { ...s, run: fn(s.run) } : s));
+  const patch = (p: Partial<RunItem>) => change((r) => ({ ...r, items: r.items.map((v, i) => (i === r.index ? { ...v, ...p } : v)) }));
+  const go = (index: number) => { setConfirming(false); change((r) => ({ ...r, index })); };
+  const submit = () => { if (blank > 0 && !confirming) setConfirming(true); else onFinish(false); };
+  const forward = () => {
+    if (exam) { if (last) submit(); else go(run.index + 1); return; }
+    if (!item.checked) { if (item.picked !== null) patch({ checked: true }); return; }
+    if (last) onFinish(false); else go(run.index + 1);
+  };
+
+  // Put keyboard and screen reader users at each new question.
+  useEffect(() => { heading.current?.focus(); }, [run.index]);
+
+  // Practice only counts time while the page is in view; an exam's clock keeps running.
+  const tick = useEffectEvent((passed: number) => {
+    const add = exam ? passed : Math.min(passed, 2);
+    change((r) => ({ ...r, spent: Math.min(r.spent + add, r.limit ?? Infinity) }));
+    const now = getSaved(quizId).run;
+    if (now && now.limit !== null && now.spent >= now.limit) onFinish(true);
+  });
+  useEffect(() => {
+    let at = Date.now();
+    const timer = setInterval(() => { const now = Date.now(); tick((now - at) / 1000); at = now; }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (e.ctrlKey || e.metaKey || e.altKey || target.closest("input, textarea, select")) return;
+    const place = /^Key[A-F]$/.test(e.code) ? e.code.charCodeAt(3) - 65 : /^(Digit|Numpad)[1-6]$/.test(e.code) ? Number(e.code.at(-1)) - 1 : -1;
+    if (place >= 0 && place < item.order.length && !item.checked) { patch({ picked: item.order[place] }); return; }
+    // Enter on a button or link already does what that button says; on an option that is picked it moves on.
+    if (e.key !== "Enter" || e.repeat) return;
+    const option = target.closest("[data-option]");
+    if (option ? option.getAttribute("aria-pressed") !== "true" : target.closest("button, a, summary")) return;
+    e.preventDefault();
+    forward();
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+
+  const left = run.limit === null ? null : run.limit - run.spent;
   return (
     <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,48rem)_1fr]">
-      <div className="rounded-xl bg-wash p-5 lg:order-last lg:w-72 lg:justify-self-end">{sheet}</div>
-      <div>
-        <Question q={questions[index]} n={index + 1} t={t} answer={answer} headingRef={heading} onPick={(picked) => set({ picked })} />
-        <div className="mt-7">
-          {answer.checked
-            ? <button type="button" onClick={() => (last ? go(index, true) : go(index + 1))} className="btn btn-solid min-w-40">{last ? t.finish : t.next}</button>
-            : <button type="button" disabled={answer.picked === null} onClick={() => set({ checked: true })} className="btn btn-solid min-w-40">{t.check}</button>}
-        </div>
-      </div>
-    </div>
-  );
-
-}
-
-function Question({ q, n, t, answer, onPick, headingRef }: {
-  q: QuizQuestion; n: number; t: Dict; answer: Answer; onPick?: (i: number) => void; headingRef?: React.Ref<HTMLHeadingElement>;
-}) {
-  const { picked, checked } = answer;
-  const right = picked === q.correct_index;
-  return (
-    <div>
-      <h2 ref={headingRef} tabIndex={-1} dir={dirOf(q.question)} className="whitespace-pre-line font-sans text-lg leading-normal outline-none [text-wrap:pretty] sm:text-xl"><span className="sr-only">{t.question} {n}: </span>{q.question}</h2>
-      <div className="mt-5 grid gap-2" role="group" aria-label={`${t.question} ${n}`}>
-        {q.options.map((opt, i) => {
-          const isPicked = picked === i;
-          const isAnswer = checked && i === q.correct_index;
-          const isMiss = checked && isPicked && !isAnswer;
-          const row = isAnswer ? "border-good bg-good-wash" : isMiss ? "border-bad bg-bad-wash" : isPicked ? "border-ink bg-wash" : checked ? "border-line" : "border-[#c3c8da] hover:border-ink";
-          const bubble = isAnswer ? "border-good bg-good text-white" : isMiss ? "border-bad bg-bad text-white" : isPicked ? "border-ink bg-ink text-white" : "border-ink/40 text-ink";
-          return (
-            <button key={i} type="button" onClick={() => onPick?.(i)} disabled={checked} aria-pressed={isPicked} dir={dirOf(opt)}
-              className={`flex w-full items-center gap-4 rounded-lg border-[1.5px] px-4 py-3 text-start transition-colors ${row}`}>
-              <span lang="en" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-base font-bold leading-none ${bubble}`}>
-                {isAnswer ? <CheckIcon className="h-4.5 w-4.5" strokeWidth={3} /> : isMiss ? <CrossIcon className="h-4.5 w-4.5" strokeWidth={3} /> : letters[i]}
-              </span>
-              <span className="min-w-0 [overflow-wrap:anywhere]">{opt}</span>
-              {isAnswer && <span className="sr-only">({t.correct})</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div aria-live="polite">
-        {checked && (
-          <div className="mt-5">
-            {picked !== null && <p className={`font-bold ${right ? "text-good" : "text-bad"}`}>{right ? t.correct : t.wrong}</p>}
-            {q.explanation && <p dir={dirOf(q.explanation)} className="mt-1 whitespace-pre-line">{q.explanation}</p>}
+      <div className="rounded-xl bg-wash p-5 lg:order-last lg:w-72 lg:justify-self-end">
+        {left !== null && (
+          <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-3">
+            <span className="text-soft">{t.timeLeft}</span>
+            <span role="timer" className={`text-xl font-bold leading-none tabular-nums ${left <= 60 ? "text-bad" : ""}`}><bdi>{clock(left)}</bdi></span>
+            <span className="sr-only" aria-live="polite">{left <= 60 ? t.lastMinute : ""}</span>
           </div>
         )}
+        <ol className="flex flex-wrap gap-1.5">
+          {run.items.map((v, i) => {
+            const here = i === run.index;
+            const right = isRight(v, byId.get(v.id)!);
+            const tone = v.checked ? (right ? "border-good bg-good text-white" : "border-bad bg-bad text-white")
+              : exam && v.picked !== null ? "border-ink bg-ink text-white" : here ? "border-ink bg-white text-ink" : "border-[#c3c8da] bg-white text-soft";
+            const state = [v.checked ? (right ? t.correct : t.wrong) : exam && v.picked !== null ? t.answered : "", v.flagged ? t.flagged : ""].filter(Boolean).join(lang === "ar" ? "، " : ", ");
+            const reachable = exam || v.checked || here || (i > 0 && run.items[i - 1].checked);
+            return (
+              <li key={v.id} className="relative">
+                <button type="button" aria-label={`${t.question} ${i + 1}${state && `: ${state}`}`} aria-current={here ? "step" : undefined} disabled={!reachable} onClick={() => go(i)}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold leading-none tabular-nums ${tone} ${here ? "outline-2 outline-offset-2 outline-ink" : ""}`}>{i + 1}</button>
+                {v.flagged && <span aria-hidden className="ribbon pointer-events-none absolute -top-1 end-0 h-4 w-2.5 [--notch:3px]" />}
+              </li>
+            );
+          })}
+        </ol>
+        {exam && <button type="button" onClick={submit} className="btn btn-line mt-5 w-full">{t.submitExam}</button>}
+      </div>
+      <div>
+        <QuizQuestion key={item.id} q={q} n={run.index + 1} t={t} item={item} headingRef={heading} onPick={(picked) => patch({ picked })} />
+        <div className="mt-7 flex flex-wrap items-center gap-2">
+          {exam && run.index > 0 && <button type="button" onClick={() => go(run.index - 1)} className="btn btn-line">{t.previous}</button>}
+          {exam ? (last ? <button type="button" onClick={submit} className="btn btn-solid min-w-40">{t.submitExam}</button> : <button type="button" onClick={forward} className="btn btn-solid min-w-40">{t.next}</button>)
+            : <button type="button" disabled={item.picked === null} onClick={forward} className="btn btn-solid min-w-40">{!item.checked ? t.check : last ? t.finish : t.next}</button>}
+          {exam && <button type="button" aria-pressed={item.flagged} onClick={() => patch({ flagged: !item.flagged })} className="btn text-soft hover:text-ink">{item.flagged ? t.unflag : t.flag}</button>}
+        </div>
+        {confirming && (
+          <div role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="mt-6 scroll-m-6 rounded-xl border-2 border-ink p-5">
+            <p className="font-medium">{t.blankLeft.replace("{count}", countOf(lang, "question", blank))}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => go(run.items.findIndex((i) => i.picked === null))} className="btn btn-solid btn-small">{t.goToBlank}</button>
+              <button type="button" onClick={() => onFinish(false)} className="btn btn-line btn-small">{t.submitAnyway}</button>
+            </div>
+          </div>
+        )}
+        <p className="mt-6 hidden text-sm text-soft [@media(hover:hover)]:lg:block">{t.keysHint}</p>
       </div>
     </div>
   );
 }
-
-/** Lay an option out in the direction of its own text, so the bubble sits where reading starts. */
-const dirOf = (text: string) => (/[\u0600-\u06ff]/.test(text.match(/\p{L}/u)?.[0] ?? "") ? "rtl" : "ltr");

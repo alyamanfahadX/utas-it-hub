@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BadFileError, Field, ResourceFields, readFields, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import QuizBuilder, { type EditableQuiz } from "@/components/QuizBuilder";
 import { FileBadge } from "@/components/FileBadge";
-import { fileUrl, supabase, type QuizQuestion, type Resource } from "@/lib/supabase";
+import { fileUrl, supabase, type QuizQuestion, type ReportReason, type Resource } from "@/lib/supabase";
 import type { Dict } from "@/lib/i18n";
 
 export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOption[] }) {
@@ -55,7 +55,7 @@ export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOpt
                 <h2 className="text-xl">{editing ? <>{t.editQuiz}: <bdi>{editing.title}</bdi></> : t.createQuiz}</h2>
                 {editing && <button onClick={() => setEditing(null)} className="btn btn-line btn-small">{t.cancelEdit}</button>}
               </div>
-              <QuizBuilder key={editing?.id ?? "new"} t={t} courses={courses} userId={session.user.id}
+              <QuizBuilder key={editing?.id ?? "new"} t={t} courses={courses}
                 editing={editing ?? undefined} onSaved={() => setQuizVersion((v) => v + 1)} />
             </div>
           </div>
@@ -186,7 +186,7 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
     const questions = ((data as QuizQuestion[] | null) ?? []).map((x) => {
       const options = [...x.options];
       while (options.length < 4) options.push("");
-      return { question: x.question, options, correct: x.correct_index, explanation: x.explanation ?? "" };
+      return { id: x.id, question: x.question, options, correct: x.correct_index, explanation: x.explanation ?? "" };
     });
     onEdit({ id: q.id, course_code: q.course_code, title: q.title, description: q.description, questions });
   }
@@ -206,6 +206,7 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
 
   return (
     <section>
+      <Reports t={t} version={version} busy={busy} onEdit={(quizId) => { const q = rows?.find((r) => r.id === quizId); if (q) edit(q); }} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl">{t.manageQuizzes}</h2>
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t.filterQuizzes} aria-label={t.filterQuizzes} dir="auto" className="field sm:w-72" />
@@ -229,5 +230,52 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
         </ul>
       )}
     </section>
+  );
+}
+
+type ReportRow = {
+  id: string; quiz_id: string; reason: ReportReason; note: string | null;
+  quiz_questions: { position: number; question: string } | null; quizzes: { title: string; course_code: string } | null;
+};
+
+/** Questions that students said have a mistake. */
+function Reports({ t, version, busy, onEdit }: { t: Dict; version: number; busy: string | null; onEdit: (quizId: string) => void }) {
+  const [rows, setRows] = useState<ReportRow[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.from("question_reports").select("id,quiz_id,reason,note,quiz_questions(position,question),quizzes(title,course_code)")
+      .is("resolved_at", null).order("created_at")
+      .then(({ data }) => { if (active) setRows((data as unknown as ReportRow[] | null) ?? []); });
+    return () => { active = false; };
+  }, [version]);
+
+  async function resolve(id: string) {
+    const { error } = await supabase.from("question_reports").update({ resolved_at: new Date().toISOString() }).eq("id", id);
+    if (!error) setRows((r) => r.filter((x) => x.id !== id));
+  }
+
+  return (
+    <div className="mb-12">
+      <h2 className="text-xl">{t.reports}{rows.length > 0 && ` (${rows.length})`}</h2>
+      {rows.length === 0 ? <p className="mt-3 text-soft">{t.noReports}</p> : (
+        <ul className="mt-4 divide-y divide-line border-y border-line">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+              <div className="min-w-0 flex-1 basis-72">
+                <p className="font-medium text-bad">{t.reportReasons[r.reason]}</p>
+                {r.quiz_questions && <p className="[overflow-wrap:anywhere]">{t.question} {r.quiz_questions.position + 1}: <bdi>{r.quiz_questions.question}</bdi></p>}
+                {r.note && <p className="mt-1 text-soft [overflow-wrap:anywhere]"><bdi>{r.note}</bdi></p>}
+                {r.quizzes && <p className="text-sm text-soft"><bdi lang="en">{r.quizzes.course_code}</bdi>, <bdi>{r.quizzes.title}</bdi></p>}
+              </div>
+              <div className="flex gap-2">
+                <button disabled={busy === r.quiz_id} onClick={() => onEdit(r.quiz_id)} className="btn btn-line btn-small">{t.editQuiz}</button>
+                <button onClick={() => resolve(r.id)} className="btn btn-small bg-good text-white hover:bg-ink">{t.reportDone}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
