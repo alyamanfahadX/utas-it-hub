@@ -1,9 +1,9 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
 import CourseSearch, { type SearchItem } from "@/components/CourseSearch";
-import { LogoMark } from "@/components/Logo";
 import type { Dict, Locale } from "@/lib/i18n";
 
 type Props = { lang: Locale; t: Dict; years: number[]; items: SearchItem[] };
@@ -48,9 +48,8 @@ export default function SiteHeader({ lang, t, years, items }: Props) {
   return (
     <header className="border-b-[1.5px] border-line bg-white">
       <div className="page flex flex-wrap items-center gap-x-5 gap-y-3 py-3 lg:flex-nowrap">
-        <Link href={`/${lang}`} className="flex items-center gap-2.5 rounded-lg" onClick={() => setOpen(false)}>
-          <LogoMark />
-          <span dir="ltr" lang="en" className="whitespace-nowrap text-[1.375rem] font-bold leading-none">UTAS IT Hub</span>
+        <Link href={`/${lang}`} className="flex shrink-0 items-center rounded-lg" onClick={() => setOpen(false)}>
+          <Image src="/logo/english-colour.svg" alt="UTAS IT Hub" width={179} height={34} preload className="h-7 w-auto min-[380px]:h-8 sm:h-9" />
         </Link>
         <nav aria-label={t.tracks} className="hidden lg:block">
           <ul className="flex gap-1"><Years lang={lang} t={t} years={years} /></ul>

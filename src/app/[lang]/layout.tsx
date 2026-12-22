@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Beiruti } from "next/font/google";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
@@ -34,7 +35,10 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <main id="main" className="flex-1 pb-20">{children}</main>
         <footer className="bg-ink text-white">
           <div className="page flex flex-col justify-between gap-x-10 gap-y-3 py-8 sm:flex-row sm:items-center">
-            <p className="max-w-xl">{t.footer}</p>
+            <div className="max-w-xl space-y-4">
+              <Image src="/logo/bilingual-reverse.svg" alt={t.siteName} width={152} height={34} className="h-12 w-auto" />
+              <p>{t.footer}</p>
+            </div>
             <ul className="flex flex-wrap gap-x-5 gap-y-1 font-semibold">
               {years.map((n) => <li key={n}><Link href={`/${lang}/year/${n}`} className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">{t.year} {n}</Link></li>)}
               <li><Link href={`/${lang}/contribute`} className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">{t.contribute}</Link></li>
