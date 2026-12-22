@@ -33,6 +33,7 @@ export default function PlanBoard({ lang, t, stages, counts, legend }: {
   const majorOf = (s: PlanStage) => s.majors.find((m) => m.slug === saved[s.years[0].n])?.slug ?? s.majors[0].slug;
   const choice = stages.map(majorOf);
   const [active, setActive] = useState<string | null>(null);
+  const choose = (s: PlanStage, slug: string) => { setActive(null); write(JSON.stringify({ ...saved, [s.years[0].n]: slug })); };
   const board = useRef<HTMLDivElement>(null);
 
   // Every course on the board right now, by code.
@@ -85,16 +86,20 @@ export default function PlanBoard({ lang, t, stages, counts, legend }: {
 
   return (
     <div>
-      <div className="flex flex-wrap gap-x-8 gap-y-5">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
         {stages.map((s, i) => s.majors.length > 1 && (
-          <fieldset key={s.years[0].n} className="min-w-0">
-            <legend className="mb-2 font-semibold">{t.major}{lang === "ar" ? "، " : ", "}{t.year} {s.years.map((y) => y.n).join(` ${t.yearsJoin} `)}</legend>
-            <div className="flex flex-wrap gap-1.5">
+          <fieldset key={s.years[0].n} className="min-w-0 max-lg:w-full max-lg:sm:w-auto max-lg:sm:flex-1">
+            <legend className="mb-2 text-sm font-medium">{t.major}{lang === "ar" ? "، " : ", "}{t.year} {s.years.map((y) => y.n).join(` ${t.yearsJoin} `)}</legend>
+            <select className="field field-select lg:hidden" value={choice[i]} onChange={(e) => choose(s, e.target.value)}
+              aria-label={`${t.major} ${s.years.map((y) => y.n).join(` ${t.yearsJoin} `)}`}>
+              {s.majors.map((m) => <option key={m.slug} value={m.slug}>{m.en}</option>)}
+            </select>
+            <div className="flex flex-wrap gap-1 rounded-xl bg-wash p-1 max-lg:hidden">
               {s.majors.map((m) => (
                 <label key={m.slug} className="cursor-pointer">
                   <input type="radio" name={`stage-${i}`} className="peer sr-only" checked={choice[i] === m.slug}
-                    onChange={() => { setActive(null); write(JSON.stringify({ ...saved, [s.years[0].n]: m.slug })); }} />
-                  <span lang="en" className="flex min-h-11 items-center rounded-lg border-[1.5px] border-ink/25 px-3 font-semibold leading-tight transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue">{m.en}</span>
+                    onChange={() => choose(s, m.slug)} />
+                  <span lang="en" className="flex min-h-10 items-center rounded-lg px-3 text-sm font-medium leading-tight text-soft transition-colors hover:text-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue">{m.en}</span>
                 </label>
               ))}
             </div>
@@ -103,17 +108,17 @@ export default function PlanBoard({ lang, t, stages, counts, legend }: {
       </div>
 
       {/* Fixed height, so the board never jumps while the sentence changes. */}
-      <div className="mt-6 hidden h-14 items-center border-y-[1.5px] border-line [@media(hover:hover)]:lg:flex" aria-hidden>
+      <div className="mt-5 hidden h-12 items-center [@media(hover:hover)]:lg:flex" aria-hidden>
         {current ? (
           <p className="line-clamp-2 text-sm leading-snug">
-            <strong lang="en"><bdi>{current.en}</bdi></strong>{lang === "ar" ? "، " : ". "}
+            <strong lang="en" className="font-bold"><bdi>{current.en}</bdi></strong>{lang === "ar" ? "، " : ". "}
             {before.length ? <>{t.needs}: {names(before)}. </> : <>{t.needsNone}. </>}
             {after.length > 0 && <>{t.opens}: {names(after)}.</>}
           </p>
         ) : <p className="text-sm text-soft">{t.planHint}</p>}
       </div>
 
-      <div ref={board} className="relative mt-6 grid gap-x-7 gap-y-10 md:grid-cols-2 xl:grid-cols-4"
+      <div ref={board} className="relative mt-6 grid gap-x-8 gap-y-12 md:grid-cols-2 lg:mt-3 xl:grid-cols-4"
         onPointerOver={(e) => { if (e.pointerType === "mouse") { const c = codeUnder(e); if (c) setActive(c); } }}
         onPointerLeave={() => setActive(null)}
         onFocus={(e) => { if ((e.target as HTMLElement).matches(":focus-visible")) setActive(codeUnder(e) ?? null); }}
@@ -125,17 +130,19 @@ export default function PlanBoard({ lang, t, stages, counts, legend }: {
           const columns = open ? [list.slice(0, half), list.slice(half)] : [1, 2].map((n) => list.filter((c) => c.sem === n));
           return (
             <section key={y.n} aria-labelledby={`year-${y.n}`}>
-              <h2 id={`year-${y.n}`} className="text-xl"><Link href={`/${lang}/year/${y.n}`} className="hover:text-blue">{t.year} {y.n}</Link></h2>
-              <p lang="en" className="text-soft"><bdi>{y.level}</bdi></p>
+              <div className="flex items-baseline justify-between gap-3 border-t-2 border-ink pt-3">
+                <h2 id={`year-${y.n}`} className="text-xl"><Link href={`/${lang}/year/${y.n}`} className="hover:text-blue">{t.year} {y.n}</Link></h2>
+                <p lang="en" className="text-sm text-soft"><bdi>{y.level}</bdi></p>
+              </div>
               {open && <p className="mt-3 text-sm text-soft">{t.noSemester}</p>}
-              <div className="mt-3 grid grid-cols-2 gap-1.5">
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 {columns.map((col, k) => (
                   <div key={k}>
-                    {!open && <h3 className="mb-2 text-sm font-semibold text-soft">{t.semester} {k + 1}</h3>}
-                    <ul className="grid gap-1.5">
+                    {!open && <h3 className="mb-2 text-sm font-normal text-soft">{t.semester} {k + 1}</h3>}
+                    <ul className="grid gap-2">
                       {col.map((c) => (
                         <li key={c.code} className="grid">
-                          <CourseTile code={c.code} name={c.en} lang={lang} dimmed={active !== null && !related.has(c.code)}
+                          <CourseTile code={c.code} name={c.en} lang={lang} active={active === c.code} dimmed={active !== null && !related.has(c.code)}
                             badge={<Suspense fallback={null}><CountBadge counts={counts} code={c.code} lang={lang} /></Suspense>} />
                         </li>
                       ))}

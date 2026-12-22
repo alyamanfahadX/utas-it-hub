@@ -7,8 +7,8 @@ import { familyOf } from "@/lib/family";
 export type SearchItem = { code: string; en: string; ar: string; year: number };
 
 /** Course search in the header. "/" focuses it from anywhere; arrows and Enter pick a result. */
-export default function CourseSearch({ items, lang, label, placeholder, noResults, yearLabel }: {
-  items: SearchItem[]; lang: string; label: string; placeholder: string; noResults: string; yearLabel: string;
+export default function CourseSearch({ items, lang, label, placeholder, noResults, yearLabel, large = false }: {
+  items: SearchItem[]; lang: string; label: string; placeholder: string; noResults: string; yearLabel: string; large?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -61,20 +61,20 @@ export default function CourseSearch({ items, lang, label, placeholder, noResult
         onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
         placeholder={placeholder} aria-label={label} role="combobox" aria-autocomplete="list"
         aria-expanded={shown} aria-controls={`${id}-list`} aria-activedescendant={shown && hits.length ? `${id}-${active}` : undefined}
-        className="field ps-11"
+        className={`field ps-11 ${large ? "min-h-14 border-white text-lg" : ""}`}
       />
       {shown && (
         <ul id={`${id}-list`} role="listbox" aria-label={label}
-          className="absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-lg border-[1.5px] border-ink bg-white py-1.5">
+          className="absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-lg bg-white py-1.5 text-start shadow-[0_12px_32px_rgb(23_28_70/0.22)] ring-1 ring-line">
           {hits.length === 0 && <li className="px-4 py-2.5 text-soft">{noResults}</li>}
           {hits.map((c, i) => (
             <li key={c.code} id={`${id}-${i}`} role="option" aria-selected={i === active} data-fam={familyOf(c.code)}
               onPointerMove={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => go(c.code)}
               className={`flex cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-wash" : ""}`}>
-              <span className="notebook h-7 w-5.5 shrink-0 bg-cover-fam" aria-hidden />
+              <span className="notebook h-7 w-5.5 shrink-0 bg-cover" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold leading-tight"><bdi lang="en">{c.en}</bdi></span>
-                <span className="block text-sm leading-tight text-soft"><bdi lang="en">{c.code}</bdi>{lang === "ar" ? "، " : ", "}{yearLabel} {c.year}</span>
+                <span className="block truncate font-medium leading-snug"><bdi lang="en">{c.en}</bdi></span>
+                <span className="block text-sm leading-snug text-soft"><bdi lang="en">{c.code}</bdi>{lang === "ar" ? "، " : ", "}{yearLabel} {c.year}</span>
               </span>
             </li>
           ))}

@@ -95,3 +95,6 @@ export const courseHome = (c: Course, lang: string) => {
 
 export const trackCount = (slug: string) =>
   courses.filter((c) => c.offerings.some((o) => o.track === slug)).length;
+
+/** What the course search looks through. */
+export const searchItems = courses.map(({ code, en, ar, offerings }) => ({ code, en, ar, year: Math.min(...offerings.map((o) => o.year)) }));

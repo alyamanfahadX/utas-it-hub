@@ -32,7 +32,7 @@ export default function QuizPlayer({ questions, t, backHref }: { questions: Quiz
       {questions.map((q, i) => {
         const { checked } = answers[i];
         const here = !done && i === index;
-        const tone = checked ? (isRight(i) ? "border-good bg-good text-white" : "border-bad bg-bad text-white") : here ? "border-ink text-ink" : "border-ink/25 text-soft";
+        const tone = checked ? (isRight(i) ? "border-good bg-good text-white" : "border-bad bg-bad text-white") : here ? "border-ink bg-white text-ink" : "border-[#c3c8da] bg-white text-soft";
         const cls = `flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold leading-none tabular-nums ${tone} ${here ? "outline-2 outline-offset-2 outline-ink" : ""}`;
         const label = `${t.question} ${i + 1}${checked ? `: ${isRight(i) ? t.correct : t.wrong}` : ""}`;
         return (
@@ -49,16 +49,19 @@ export default function QuizPlayer({ questions, t, backHref }: { questions: Quiz
   if (done) {
     return (
       <div className="max-w-3xl">
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-soft outline-none">{t.yourScore}</h2>
-        <p className="mt-1 text-4xl font-bold tabular-nums">{score} <span className="text-2xl font-normal text-soft">{t.outOf} {questions.length}</span></p>
-        <p className="mt-2 text-lg">{pct >= 80 ? t.great : pct >= 50 ? t.good : t.keepGoing}</p>
-        <div className="mt-6">{sheet}</div>
+        <div className="notebook relative bg-ink px-7 pb-9 pt-7 text-white sm:px-10 sm:pb-11 sm:pt-9">
+          <h2 ref={heading} tabIndex={-1} className="font-sans text-base font-normal text-white/80 outline-none">{t.yourScore}</h2>
+          <p className="mt-1 text-4xl font-bold tabular-nums">{score} <span className="text-2xl font-normal text-white/80">{t.outOf} {questions.length}</span></p>
+          <p className="mt-2 text-lg">{pct >= 80 ? t.great : pct >= 50 ? t.good : t.keepGoing}</p>
+          <span aria-hidden className="ribbon absolute -bottom-3 end-8 h-20 w-11 [--notch:11px]" />
+        </div>
+        <div className="mt-10">{sheet}</div>
         <div className="mt-8 flex flex-wrap gap-2">
           <button type="button" onClick={() => { setAnswers(blank()); go(0); }} className="btn btn-solid">{t.retry}</button>
           <Link href={backHref} className="btn btn-line">{t.backToCourse}</Link>
         </div>
         <h2 className="mt-14 text-xl">{t.reviewAnswers}</h2>
-        <div className="mt-2 divide-y-[1.5px] divide-line">
+        <div className="mt-2 divide-y divide-line">
           {questions.map((q, i) => <div key={q.id} id={`q${i + 1}`} className="scroll-mt-4 py-8"><Question q={q} n={i + 1} t={t} answer={{ ...answers[i], checked: true }} /></div>)}
         </div>
       </div>
@@ -70,7 +73,7 @@ export default function QuizPlayer({ questions, t, backHref }: { questions: Quiz
   const set = (patch: Partial<Answer>) => setAnswers((a) => a.map((v, j) => (j === index ? { ...v, ...patch } : v)));
   return (
     <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,48rem)_1fr]">
-      <div className="border-b-[1.5px] border-line pb-6 lg:order-last lg:max-w-xs lg:border-0 lg:pb-0">{sheet}</div>
+      <div className="rounded-xl bg-wash p-5 lg:order-last lg:w-72 lg:justify-self-end">{sheet}</div>
       <div>
         <Question q={questions[index]} n={index + 1} t={t} answer={answer} headingRef={heading} onPick={(picked) => set({ picked })} />
         <div className="mt-7">
@@ -91,13 +94,13 @@ function Question({ q, n, t, answer, onPick, headingRef }: {
   const right = picked === q.correct_index;
   return (
     <div>
-      <h2 ref={headingRef} tabIndex={-1} dir={dirOf(q.question)} className="whitespace-pre-line text-lg leading-snug outline-none [text-wrap:pretty] sm:text-xl"><span className="sr-only">{t.question} {n}: </span>{q.question}</h2>
+      <h2 ref={headingRef} tabIndex={-1} dir={dirOf(q.question)} className="whitespace-pre-line font-sans text-lg leading-normal outline-none [text-wrap:pretty] sm:text-xl"><span className="sr-only">{t.question} {n}: </span>{q.question}</h2>
       <div className="mt-5 grid gap-2" role="group" aria-label={`${t.question} ${n}`}>
         {q.options.map((opt, i) => {
           const isPicked = picked === i;
           const isAnswer = checked && i === q.correct_index;
           const isMiss = checked && isPicked && !isAnswer;
-          const row = isAnswer ? "border-good bg-good-wash" : isMiss ? "border-bad bg-bad-wash" : isPicked ? "border-ink bg-wash" : checked ? "border-line" : "border-ink/25 hover:border-ink";
+          const row = isAnswer ? "border-good bg-good-wash" : isMiss ? "border-bad bg-bad-wash" : isPicked ? "border-ink bg-wash" : checked ? "border-line" : "border-[#c3c8da] hover:border-ink";
           const bubble = isAnswer ? "border-good bg-good text-white" : isMiss ? "border-bad bg-bad text-white" : isPicked ? "border-ink bg-ink text-white" : "border-ink/40 text-ink";
           return (
             <button key={i} type="button" onClick={() => onPick?.(i)} disabled={checked} aria-pressed={isPicked} dir={dirOf(opt)}

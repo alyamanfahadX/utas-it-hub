@@ -153,7 +153,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <Field label={t.course}>
-        <select name="course" required value={course} onChange={(e) => setCourse(e.target.value)} className="field">
+        <select name="course" required value={course} onChange={(e) => setCourse(e.target.value)} className="field field-select">
           <option value="" disabled>{t.chooseCourse}</option>
           {courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
         </select>
@@ -167,16 +167,16 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
           <p className="mt-1 text-soft">{t.aiHint}</p>
         </div>
         {!course ? (
-          <p className="font-semibold">{t.aiPickCourse}</p>
+          <p className="font-medium">{t.aiPickCourse}</p>
         ) : (
           <div className="space-y-3">
             {localFile ? (
               <div className="flex flex-wrap items-center gap-3 rounded-lg border-[1.5px] border-line bg-white px-4 py-3">
-                <span className="min-w-0 flex-1 truncate font-semibold" dir="auto">{localFile.name}</span>
+                <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{localFile.name}</span>
                 <button type="button" onClick={() => pickLocal(undefined)} className="btn btn-line btn-small">{t.aiRemoveFile}</button>
               </div>
             ) : files.length > 0 ? (
-              <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} aria-label={t.pdfFile} className="field min-w-0">
+              <select value={aiFile} onChange={(e) => setAiFile(e.target.value)} aria-label={t.pdfFile} className="field field-select min-w-0">
                 {files.map((f) => (
                   <option key={f.id} value={f.id}>{t.kindLabels[f.kind]}: {f.title}{f.status === "pending" ? ` (${t.pending})` : ""}</option>
                 ))}
@@ -192,10 +192,10 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
               </label>
             )}
             <div className="grid gap-2 sm:grid-cols-2">
-              <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="field">
+              <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} aria-label={t.aiCount} className="field field-select">
                 {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {t.aiQuestions}</option>)}
               </select>
-              <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="field">
+              <select value={aiLang} onChange={(e) => setAiLang(e.target.value)} aria-label={t.aiLanguage} className="field field-select">
                 <option value="auto">{t.aiLangAuto}</option>
                 <option value="ar">العربية</option>
                 <option value="en">English</option>
@@ -207,12 +207,12 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
           {aiState === "working" && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
           {aiState === "working" ? t.aiWorking : t.aiGenerate}
         </button>
-        {aiState === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{aiError}</p>}
+        {aiState === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{aiError}</p>}
         <p className="text-sm text-soft">{t.aiReview}</p>
       </section>
 
       <details className="rounded-md border-[1.5px] border-line p-5">
-        <summary className="font-semibold">{t.aiOrPaste}</summary>
+        <summary className="font-medium">{t.aiOrPaste}</summary>
         <p className="mb-2 mt-3 text-soft">{t.pasteHint}</p>
         <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} dir="auto" aria-label={t.aiOrPaste} placeholder={t.pastePlaceholder.replace(/\\n/g, "\n")} className="field" />
         <button type="button" onClick={importPasted} disabled={!paste.trim()} className="btn btn-line btn-small mt-2">{t.importQuestions}</button>
@@ -220,7 +220,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
 
       <p className="text-soft">{t.markCorrect}</p>
       {questions.map((q, i) => (
-        <fieldset key={i} className={`space-y-3 rounded-md border-[1.5px] p-5 ${isComplete(q) || !(q.question + q.options.join("")).trim() ? "border-line" : "border-[#f1b721]"}`}>
+        <fieldset key={i} className={`space-y-3 rounded-md border-[1.5px] p-5 ${isComplete(q) || !(q.question + q.options.join("")).trim() ? "border-line" : "border-ribbon"}`}>
           <legend className="px-2 text-lg font-bold">{t.question} {i + 1}</legend>
           <textarea value={q.question} onChange={(e) => update(i, { question: e.target.value })} placeholder={t.questionText} aria-label={t.questionText} rows={2} dir="auto" className="field" />
           {q.options.map((o, k) => (
@@ -243,8 +243,8 @@ export default function QuizBuilder({ t, courses, defaultCourse, userId, editing
       ))}
       <button type="button" onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])} className="btn btn-line w-full">{t.addQuestion}</button>
 
-      {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{t.quizError}</p>}
-      {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-semibold text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
+      {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizError}</p>}
+      {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
       <button disabled={state === "sending"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>
     </form>
   );

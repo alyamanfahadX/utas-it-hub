@@ -34,13 +34,13 @@ export default function AdminPanel({ t, courses }: { t: Dict; courses: CourseOpt
         <span dir="ltr" className="text-soft">{session.user.email}</span>
         <button onClick={() => supabase.auth.signOut()} className="btn btn-line btn-small">{t.logout}</button>
       </div>
-      {isTeam === false && <p role="alert" className="mt-6 rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{t.notTeam}</p>}
+      {isTeam === false && <p role="alert" className="mt-6 rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.notTeam}</p>}
       {isTeam && (
         <>
           <div role="tablist" aria-label={t.admin} className="mt-6 flex gap-1 overflow-x-auto border-b-[1.5px] border-line">
             {tabs.map(([key, label]) => (
               <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls={`panel-${key}`} onClick={() => setTab(key)}
-                className={`-mb-[1.5px] min-h-12 whitespace-nowrap border-b-4 px-4 font-semibold ${tab === key ? "border-ink text-ink" : "border-transparent text-soft hover:text-ink"}`}>{label}</button>
+                className={`-mb-[1.5px] min-h-12 whitespace-nowrap border-b-4 px-4 font-medium ${tab === key ? "border-ink text-ink" : "border-transparent text-soft hover:text-ink"}`}>{label}</button>
             ))}
           </div>
           {/* Panels stay mounted so a half-written quiz survives a tab change. */}
@@ -80,7 +80,7 @@ function Login({ t }: { t: Dict }) {
     <form onSubmit={onSubmit} className="max-w-md space-y-5">
       <Field label={t.email}><input name="email" type="email" required autoComplete="username" dir="ltr" className="field" /></Field>
       <Field label={t.password}><input name="password" type="password" required autoComplete="current-password" dir="ltr" className="field" /></Field>
-      {error && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{t.loginError}</p>}
+      {error && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.loginError}</p>}
       <button className="btn btn-solid w-full">{t.login}</button>
     </form>
   );
@@ -109,13 +109,13 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
     <section>
       <h2 className="text-xl">{t.pending}{items.length > 0 && ` (${items.length})`}</h2>
       {items.length === 0 && <p className="mt-3 text-soft">{t.noPending}</p>}
-      <ul className={items.length ? "mt-4 divide-y-[1.5px] divide-line border-y-[1.5px] border-line" : ""}>
+      <ul className={items.length ? "mt-4 divide-y divide-line border-y border-line" : ""}>
         {items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
             <div className="flex min-w-0 flex-1 basis-72 items-center gap-4">
               <FileBadge path={r.file_path} />
               <div className="min-w-0">
-                <p className="font-semibold leading-snug [overflow-wrap:anywhere]"><bdi>{r.title}</bdi></p>
+                <p className="font-medium leading-snug [overflow-wrap:anywhere]"><bdi>{r.title}</bdi></p>
                 <p className="text-sm text-soft">{t.kindLabels[r.kind]} {t.inCourse} <bdi lang="en">{r.course_code}</bdi></p>
                 {(r.submitted_by_name || r.submitted_by_email) && <p className="text-sm text-soft">{t.from}: <bdi>{[r.submitted_by_name, r.submitted_by_email].filter(Boolean).join(" ")}</bdi></p>}
               </div>
@@ -155,8 +155,8 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-6">
       <ResourceFields t={t} courses={courses} />
-      {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-semibold text-good">{t.uploaded}</p>}
-      {(state === "error" || state === "badFile") && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-semibold text-bad">{state === "badFile" ? t.badFile : t.error}</p>}
+      {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{t.uploaded}</p>}
+      {(state === "error" || state === "badFile") && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{state === "badFile" ? t.badFile : t.error}</p>}
       <button disabled={state === "sending"} className="btn btn-solid min-w-48">{state === "sending" ? t.sending : t.upload}</button>
     </form>
   );
@@ -213,11 +213,11 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
       {rows === null ? <p className="mt-4 text-soft">{t.loading}</p> : shown.length === 0 ? (
         <p className="mt-4 text-soft">{t.noQuizzes}</p>
       ) : (
-        <ul className="mt-4 divide-y-[1.5px] divide-line border-y-[1.5px] border-line">
+        <ul className="mt-4 divide-y divide-line border-y border-line">
           {shown.map((q) => (
             <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
               <div className="min-w-0 flex-1 basis-64">
-                <p className="font-semibold leading-snug [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></p>
+                <p className="font-medium leading-snug [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></p>
                 <p className="text-sm text-soft"><bdi lang="en">{q.course_code}</bdi>, {q.quiz_questions?.[0]?.count ?? 0} {t.aiQuestions}</p>
               </div>
               <div className="flex gap-2">
