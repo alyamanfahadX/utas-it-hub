@@ -8,7 +8,9 @@ import SiteHeader from "@/components/SiteHeader";
 import { majors, searchItems, tracksForYear, years } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
-const plex = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["400", "500", "700"], variable: "--font-plex", display: "swap" });
+// Thmanyah Sans is the site's typeface. Plex stands in, and is only downloaded, when the build has no key for it.
+const thmanyah = process.env.THMANYAH_SRC;
+const plex = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["400", "500", "700"], variable: "--font-site", display: "swap", preload: false });
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -25,7 +27,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
   return (
-    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${plex.variable} h-full`} data-scroll-behavior="smooth">
+    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${thmanyah ? "font-thmanyah" : plex.variable} h-full`} data-scroll-behavior="smooth">
+      {thmanyah && <head><script async src={thmanyah} fetchPriority="high" /></head>}
       <body className="flex min-h-full flex-col">
         <a href="#main" className="btn btn-solid absolute start-4 top-2 z-50 -translate-y-24 focus:translate-y-0">{t.skip}</a>
         <SiteHeader lang={lang} t={t} years={years} items={searchItems} />

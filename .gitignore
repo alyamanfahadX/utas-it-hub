@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Thmanyah font: only the encrypted copy in assets/ may be committed
+/public/type/
+*.woff2
+*.otf
