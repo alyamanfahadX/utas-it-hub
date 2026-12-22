@@ -32,6 +32,12 @@ npm run dev   # http://localhost:3000 → /ar
 - `/ar/contribute` مساهمة الطلاب بملف (بدون تسجيل، تروح للمراجعة). الاختبارات ينشئها الفريق فقط من لوحة التحكم.
 - `/ar/admin` لوحة الفريق: مراجعة المساهمات ورفع ملفات مباشرة.
 
+## الخط
+الموقع بخط ثمانية (Thmanyah Sans). رخصته تمنع نشر ملفات الخط، والمستودع عام، فالموجود هنا نسخة مشفّرة فقط (`assets/thmanyah.enc`):
+- المتغير `FONT_KEY` في Vercel يفك التشفير وقت البناء (`scripts/thmanyah.mjs`). بدونه يشتغل الموقع بخط IBM Plex Sans Arabic.
+- لا ترفع ملفات الخط الأصلية (`woff2` أو `otf`) للمستودع أبداً.
+- لتحديث الخط: حمّله من https://font.thmanyah.com ثم شغّل `FONT_KEY=<المفتاح> node scripts/thmanyah.mjs <مجلد ملفات woff2>`. لو ضاع المفتاح، ولّد مفتاح جديد بالأمر `openssl rand -base64 32` وحدّثه في Vercel.
+
 ## AI quiz generation
 
 Team members can generate quiz questions from an uploaded file (PDF, pptx, docx, images) in the team dashboard.

@@ -9,7 +9,7 @@
  * Set data-fam="software" on an element, then use bg-cover / bg-tint / text-deep inside it.
  */
 @theme {
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-site), ui-sans-serif, system-ui, sans-serif;
 
   --color-ink: #171c46;
   --color-ink-2: #232a5e;
@@ -57,6 +57,8 @@
   [data-fam="systems"] { --fam: #0b6665; --tint: #ddf2f1; --deep: #0b6665; }
   [data-fam="business"] { --fam: #35692c; --tint: #e6f2e0; --deep: #35692c; }
   [data-fam="math"] { --fam: #5d3f94; --tint: #efe9fa; --deep: #5d3f94; }
+
+  .font-thmanyah { --font-site: "Thmanyah Sans"; }
 
   html { scroll-behavior: smooth; }
   body { @apply bg-white text-base text-ink antialiased; }
