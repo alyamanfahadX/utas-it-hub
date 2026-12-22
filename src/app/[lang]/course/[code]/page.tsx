@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import CountBadge from "@/components/CountBadge";
 import CourseContent, { CourseContentSkeleton } from "@/components/CourseContent";
 import CourseTile, { tidyName } from "@/components/CourseTile";
 import { courseHome, courses, getCourse, getTrack, levels, tracksForYear, unlockedBy } from "@/lib/catalog";
+import { getContentCounts } from "@/lib/content";
 import { familyOf } from "@/lib/family";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
@@ -31,32 +33,31 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
 
   return (
     <>
-      {/* The notebook's cover, with its name label. */}
-      <div data-fam={familyOf(course.code)} className="bg-cover-fam">
-        <div className="page py-8 sm:py-14">
-          <Link href={courseHome(course, lang)} className="inline-block py-1 font-semibold text-on-fam underline decoration-current/50 underline-offset-4 hover:decoration-current">
+      {/* The notebook's cover. Its ribbon carries the number of files and quizzes inside. */}
+      <div data-fam={familyOf(course.code)} className="on-dark bg-cover text-white">
+        <div className="page relative py-9 sm:py-14">
+          <Link href={courseHome(course, lang)} className="inline-block py-1 text-sm font-medium underline decoration-white/50 decoration-[1.5px] underline-offset-4 hover:decoration-white">
             {t.year} {first.year}{tracksForYear(first.year).length > 1 && <>{lang === "ar" ? "، " : ", "}<bdi lang="en">{getTrack(first.track)!.en}</bdi></>}
           </Link>
-          <div className="mt-4 max-w-3xl rounded-md bg-white p-5 text-ink sm:p-8">
-            <h1 className="border-b-[1.5px] border-ink/30 pb-4 text-2xl sm:text-3xl"><bdi lang="en">{tidyName(course.en)}</bdi></h1>
-            <dl className="divide-y-[1.5px] divide-ink/15">
-              <LabelRow name={t.code}><bdi lang="en" className="tabular-nums">{course.code}</bdi></LabelRow>
-              {byYear.map((y) => (
-                <LabelRow key={y} name={`${t.year} ${y}`}>
-                  {tracksForYear(y).length > 1
-                    ? course.offerings.filter((o) => o.year === y).map((o, i) => (
-                      <span key={o.track}>{i > 0 && (lang === "ar" ? "، " : ", ")}<Link href={`/${lang}/year/${y}/${o.track}`} className="link"><bdi lang="en">{getTrack(o.track)!.en}</bdi></Link></span>
-                    ))
-                    : <Link href={`/${lang}/year/${y}`} className="link"><bdi lang="en">{getTrack(course.offerings.find((o) => o.year === y)!.track)!.en}</bdi></Link>}
-                </LabelRow>
-              ))}
-              <LabelRow name={t.level}><bdi lang="en">{byYear.map((y) => levels[y]).filter((l, i, a) => a.indexOf(l) === i).join(", ")}</bdi></LabelRow>
-            </dl>
-          </div>
+          <h1 className="mt-2 max-w-4xl pe-20 text-3xl sm:text-4xl"><bdi lang="en">{tidyName(course.en)}</bdi></h1>
+          <dl className="mt-7 grid grid-cols-[auto_1fr] gap-x-10 gap-y-4 pe-16 sm:flex sm:flex-wrap sm:gap-x-12 sm:pe-20">
+            <Fact name={t.code}><bdi lang="en" className="tabular-nums">{course.code}</bdi></Fact>
+            {byYear.map((y) => (
+              <Fact key={y} name={`${t.year} ${y}`}>
+                {tracksForYear(y).length > 1
+                  ? course.offerings.filter((o) => o.year === y).map((o, i) => (
+                    <span key={o.track}>{i > 0 && (lang === "ar" ? "، " : ", ")}<Link href={`/${lang}/year/${y}/${o.track}`} className="underline decoration-white/50 decoration-[1.5px] underline-offset-4 hover:decoration-white"><bdi lang="en">{getTrack(o.track)!.en}</bdi></Link></span>
+                  ))
+                  : <bdi lang="en">{getTrack(course.offerings.find((o) => o.year === y)!.track)!.en}</bdi>}
+              </Fact>
+            ))}
+            <Fact name={t.level}><bdi lang="en">{byYear.map((y) => levels[y]).filter((l, i, a) => a.indexOf(l) === i).join(", ")}</bdi></Fact>
+          </dl>
+          <Suspense fallback={null}><CountBadge counts={getContentCounts()} code={course.code} lang={lang} large /></Suspense>
         </div>
       </div>
 
-      <div className="page mt-10 grid gap-x-14 gap-y-14 lg:grid-cols-[1fr_22rem]">
+      <div className="page mt-16 grid gap-x-16 gap-y-14 lg:grid-cols-[1fr_21rem]">
         <Suspense fallback={<CourseContentSkeleton />}><CourseContent code={course.code} lang={lang} t={t} /></Suspense>
         <aside className="space-y-9">
           <section aria-labelledby="before">
@@ -82,24 +83,24 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
   );
 }
 
-function LabelRow({ name, children }: { name: string; children: React.ReactNode }) {
+function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-4 py-2.5">
-      <dt className="w-20 shrink-0 text-soft sm:w-28">{name}</dt>
-      <dd className="min-w-0 font-semibold">{children}</dd>
+    <div className="min-w-0">
+      <dt className="text-sm text-white/85">{name}</dt>
+      <dd className="font-medium">{children}</dd>
     </div>
   );
 }
 
 function TileList({ codes, lang }: { codes: string[]; lang: string }) {
   return (
-    <ul className="grid grid-cols-2 gap-1.5">
+    <ul className="grid grid-cols-2 gap-2">
       {codes.map((c) => {
         const course = getCourse(c);
         return (
           <li key={c} className="grid">
             {course ? <CourseTile code={c} name={course.en} lang={lang} />
-              : <span className="notebook flex min-h-[5.75rem] items-end border-[1.5px] border-line px-3 py-2.5 text-soft"><bdi lang="en">{c}</bdi></span>}
+              : <span className="notebook flex min-h-[6rem] items-end bg-wash px-3 py-2.5 text-xs text-soft"><bdi lang="en">{c}</bdi></span>}
           </li>
         );
       })}

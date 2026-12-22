@@ -34,13 +34,13 @@ export default async function YearMajorPage({ params }: PageProps<"/[lang]/year/
       </PageHead>
       <div className="page mt-10"><SemesterTiles lang={lang} t={t} semesters={semesters} counts={getContentCounts()} level={2} /></div>
       {majors.length > 1 && (
-        <nav aria-labelledby="others" className="page mt-16">
+        <nav aria-labelledby="others" className="page mt-20">
           <h2 id="others" className="mb-3 text-lg">{t.otherMajors} {year}</h2>
           <ul className="flex flex-wrap gap-2">
             {majors.map((m) => (
               <li key={m.slug}>
                 <Link href={`/${lang}/year/${year}/${m.slug}`} lang="en" aria-current={m.slug === slug ? "page" : undefined}
-                  className={`btn ${m.slug === slug ? "bg-ink text-white" : "btn-line"}`}>{m.en}</Link>
+                  className={`btn btn-small min-h-11 ${m.slug === slug ? "bg-ink text-white" : "btn-line"}`}>{m.en}</Link>
               </li>
             ))}
           </ul>

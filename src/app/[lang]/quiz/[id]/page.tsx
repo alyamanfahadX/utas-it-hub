@@ -28,7 +28,7 @@ async function QuizView({ params }: { params: Promise<{ lang: string; id: string
         {quiz.description && <p><bdi>{quiz.description}</bdi></p>}
         <p>{countOf(lang, "question", questions.length)}</p>
       </PageHead>
-      <div className="page mt-8"><QuizPlayer questions={questions} t={t} backHref={back} /></div>
+      <div className="page mt-8 sm:mt-10"><QuizPlayer quizId={quiz.id} questions={questions} lang={lang} t={t} backHref={back} /></div>
     </>
   );
 }

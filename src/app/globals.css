@@ -1,63 +1,71 @@
 @import "tailwindcss";
 
 /*
- * Design system: "notebooks".
- * A course is a notebook. Its cover colour says which subject family it belongs to
- * (see `families` in src/lib/family.ts) and is the only place strong colour is used.
- * Everything else is ink on white. Set data-fam="software" on an element, then use
- * bg-cover-fam / text-on-fam inside it.
+ * Design system: "notebooks", drawn from the logo.
+ * - A course is a notebook. Its colour is its subject family (see src/lib/family.ts).
+ * - A course with nothing in it yet is a pale cover; once it has files or quizzes the
+ *   cover fills in and a yellow ribbon marks it with the number of items inside.
+ * - Yellow is only ever the ribbon, or an invitation to add something.
+ * Set data-fam="software" on an element, then use bg-cover / bg-tint / text-deep inside it.
  */
 @theme {
-  --font-sans: var(--font-beiruti), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
 
   --color-ink: #171c46;
-  --color-soft: #4a5078;
-  --color-line: #dce0eb;
-  --color-wash: #f2f4f9;
+  --color-ink-2: #232a5e;
+  --color-soft: #535a80;
+  --color-line: #dfe3ee;
+  --color-wash: #f4f6fa;
   --color-blue: #2b4fb0;
+  --color-ribbon: #f1b721;
   --color-good: #14713f;
   --color-good-wash: #e4f3ea;
   --color-bad: #b3261e;
   --color-bad-wash: #fcebe9;
 
-  /* Beiruti draws small on the body, so every step sits a little above Tailwind's. */
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.45;
-  --text-base: 1.1875rem;
-  --text-base--line-height: 1.55;
-  --text-lg: 1.375rem;
-  --text-lg--line-height: 1.4;
-  --text-xl: 1.625rem;
-  --text-xl--line-height: 1.3;
-  --text-2xl: 2.125rem;
-  --text-2xl--line-height: 1.2;
-  --text-3xl: 2.75rem;
-  --text-3xl--line-height: 1.12;
-  --text-4xl: 3.75rem;
-  --text-4xl--line-height: 1.08;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.7;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 2.625rem;
+  --text-3xl--line-height: 1.22;
+  --text-4xl: 3.5rem;
+  --text-4xl--line-height: 1.18;
 }
 
 @theme inline {
-  --color-cover-fam: var(--fam);
-  --color-on-fam: var(--on-fam);
+  --color-cover: var(--fam);
+  --color-tint: var(--tint);
+  --color-deep: var(--deep);
 }
 
 @layer base {
-  :root { --fam: #c9d3e6; --on-fam: #171c46; color-scheme: light; }
-  [data-fam="software"] { --fam: #2b4fb0; --on-fam: #ffffff; }
-  [data-fam="data"] { --fam: #c8470f; --on-fam: #ffffff; }
-  [data-fam="security"] { --fam: #7a2348; --on-fam: #ffffff; }
-  [data-fam="systems"] { --fam: #0e7a78; --on-fam: #ffffff; }
-  [data-fam="business"] { --fam: #c3cc4a; --on-fam: #171c46; }
-  [data-fam="math"] { --fam: #f1b721; --on-fam: #171c46; }
-  [data-fam="general"] { --fam: #c9d3e6; --on-fam: #171c46; }
+  /* fam: filled cover, white text on it is at least 5.8:1. tint: empty cover. deep: text on the tint. */
+  :root, [data-fam="general"] { --fam: #4a5478; --tint: #edf0f6; --deep: #4a5478; }
+  :root { color-scheme: light; }
+  [data-fam="software"] { --fam: #2b4fb0; --tint: #e6edfc; --deep: #2b4fb0; }
+  [data-fam="data"] { --fam: #b23e0b; --tint: #fdeadf; --deep: #a3380a; }
+  [data-fam="security"] { --fam: #7a2348; --tint: #f9e6ee; --deep: #7a2348; }
+  [data-fam="systems"] { --fam: #0b6665; --tint: #ddf2f1; --deep: #0b6665; }
+  [data-fam="business"] { --fam: #35692c; --tint: #e6f2e0; --deep: #35692c; }
+  [data-fam="math"] { --fam: #5d3f94; --tint: #efe9fa; --deep: #5d3f94; }
 
   html { scroll-behavior: smooth; }
-  body { @apply bg-white text-base text-ink antialiased; word-spacing: 0.06em; }
-  h1, h2, h3 { @apply font-bold; text-wrap: balance; }
+  body { @apply bg-white text-base text-ink antialiased; }
+  h1, h2 { @apply font-bold; text-wrap: balance; }
+  h3 { @apply font-bold; text-wrap: balance; }
   p { text-wrap: pretty; }
-  ::selection { background: #f1b721; color: #171c46; }
+  ::selection { background: var(--color-ribbon); color: var(--color-ink); }
   :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-ribbon); }
   button:not(:disabled), summary, select { cursor: pointer; }
   /* An empty dir="auto" field counts as left to right, which would strand Arabic placeholders. */
   [dir="rtl"] [dir="auto"]:placeholder-shown { direction: rtl; }
@@ -68,7 +76,7 @@
 }
 
 @utility page {
-  @apply mx-auto w-full max-w-[1360px] px-4 sm:px-8;
+  @apply mx-auto w-full max-w-[1360px] px-5 sm:px-8;
 }
 /* Bound edge square, open edge rounded: the notebook silhouette, in both directions. */
 @utility notebook {
@@ -77,21 +85,43 @@
   border-start-end-radius: 10px;
   border-end-end-radius: 10px;
 }
+/* The bookmark from the logo: a strip with a notch cut from its foot. */
+@utility ribbon {
+  background: var(--color-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--notch, 6px)), 0 100%);
+}
+@utility footer-link {
+  @apply inline-flex min-h-9 items-center text-white/80 underline-offset-4 hover:text-white hover:underline;
+}
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-base font-semibold leading-tight transition-colors disabled:opacity-45;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-base font-medium leading-tight transition-colors disabled:opacity-45;
 }
 @utility btn-solid {
   @apply bg-ink text-white enabled:hover:bg-blue [a&]:hover:bg-blue;
 }
 @utility btn-line {
-  @apply border-[1.5px] border-ink/25 bg-white text-ink hover:border-ink;
+  @apply border-[1.5px] border-line bg-white text-ink hover:border-ink;
 }
 @utility btn-small {
   @apply min-h-9 px-3.5 py-1 text-sm;
 }
 @utility field {
-  @apply min-h-12 w-full rounded-lg border-[1.5px] border-ink/25 bg-white px-3.5 py-2 text-base text-ink outline-none transition-colors placeholder:text-soft/80 hover:border-ink/50 focus:border-blue focus:ring-3 focus:ring-blue/20;
+  @apply min-h-12 w-full rounded-lg border-[1.5px] border-[#8d93b0] bg-white px-3.5 py-2 text-base text-ink outline-none transition-colors placeholder:text-soft/80 hover:border-ink focus:border-blue focus:ring-3 focus:ring-blue/20;
+}
+/* Selects get our own arrow, on the reading end of the box. */
+@utility field-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23171c46' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 1.25rem;
+  background-position: right 0.875rem center;
+  padding-inline-end: 2.75rem;
+  &:dir(rtl) { background-position: left 0.875rem center; }
 }
 @utility link {
-  @apply font-semibold text-blue underline decoration-blue/35 decoration-[1.5px] underline-offset-4 hover:decoration-blue;
+  @apply font-medium text-blue underline decoration-blue/35 decoration-[1.5px] underline-offset-4 hover:decoration-blue;
 }
+
+/* The home page has its own, bigger search, so the header drops the small one. Outside the layers, to win over utilities. */
+body:has([data-hero-search]) [data-header-search] { display: none; }
+body:has([data-hero-search]) [data-header-actions] { margin-inline-start: auto; }
