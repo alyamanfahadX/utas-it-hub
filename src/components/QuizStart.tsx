@@ -4,9 +4,9 @@ import { countOf, type Dict, type Locale } from "@/lib/i18n";
 import { minutesFor, type Mode, type Saved } from "@/lib/quizRun";
 
 /** Before a quiz: pick up an unfinished attempt, or choose how to do a new one. */
-export default function QuizStart({ total, lang, t, saved, mistakes, onStart, onResume, onMistakes }: {
+export default function QuizStart({ total, lang, t, saved, mistakes, onStart, onResume, onRestart, onMistakes }: {
   total: number; lang: Locale; t: Dict; saved: Saved; mistakes: number;
-  onStart: (mode: Mode, count: number) => void; onResume: () => void; onMistakes: () => void;
+  onStart: (mode: Mode, count: number) => void; onResume: () => void; onRestart: () => void; onMistakes: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState(total);
@@ -24,7 +24,10 @@ export default function QuizStart({ total, lang, t, saved, mistakes, onStart, on
               <h2 id="unfinished" className="text-lg">{t.unfinished}</h2>
               <p className="text-white/80">{run.scope === "mistakes" ? t.reviewMistakes : run.mode === "exam" ? t.exam : t.practice}{lang === "ar" ? "، " : ". "}{t.resumeAt.replace("{n}", String(run.index + 1)).replace("{total}", String(run.items.length))}</p>
             </div>
-            <button type="button" onClick={onResume} className="btn min-w-32 bg-ribbon text-ink hover:bg-white">{t.resume}</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onResume} className="btn min-w-32 bg-ribbon text-ink hover:bg-white">{t.resume}</button>
+              <button type="button" onClick={onRestart} className="btn border-[1.5px] border-white/50 text-white hover:border-white">{t.restart}</button>
+            </div>
           </section>
         )}
         <fieldset>
