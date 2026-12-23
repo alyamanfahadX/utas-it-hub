@@ -32,7 +32,8 @@ export type PublicQuiz = Pick<QuizWithCount, "id" | "course_code" | "title" | "d
 export async function getCourseContent(code: string) {
   await connection();
   const [files, quizzes] = await Promise.all([
-    supabase.from("resources").select(fileFields).eq("course_code", code).eq("status", "approved").order("created_at", { ascending: false }),
+    supabase.from("resources").select(fileFields).eq("course_code", code).eq("status", "approved")
+      .order("position", { ascending: true, nullsFirst: true }).order("created_at", { ascending: false }),
     supabase.from("quizzes").select(quizFields).eq("course_code", code).eq("status", "approved").order("created_at", { ascending: false }),
   ]);
   return { files: (files.data ?? []) as PublicFile[], quizzes: (quizzes.data ?? []) as PublicQuiz[] };
