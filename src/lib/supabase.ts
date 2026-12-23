@@ -22,6 +22,8 @@ export type Resource = {
   submitted_by_email: string | null;
   mime_type: string | null;
   file_name: string | null;
+  /** Place inside its course section, set by the team. Null until someone reorders the section. */
+  position: number | null;
   created_at: string;
 };
 
