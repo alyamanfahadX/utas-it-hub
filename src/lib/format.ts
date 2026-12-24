@@ -12,3 +12,6 @@ export function formatSize(bytes: number | null, lang: Locale) {
   const [value, unit] = mb >= 0.95 ? [mb, "megabyte"] : [bytes / 1024, "kilobyte"];
   return new Intl.NumberFormat(tag(lang), { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
 }
+
+/** Keep a trailing numeral ("Project II") on the same line as the word before it. */
+export const tidyName = (name: string) => name.replace(/ (I{1,3}|\(\w+\))$/, "\u00a0$1");

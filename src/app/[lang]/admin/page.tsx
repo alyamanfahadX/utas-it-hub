@@ -14,7 +14,7 @@ export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) 
   return (
     <>
       <PageHead title={t.admin} />
-      <div className="page mt-8"><AdminPanel t={t} lang={lang} courses={options} /></div>
+      <div className="sheet"><div className="page min-h-[60dvh] pb-20 pt-10"><AdminPanel t={t} lang={lang} courses={options} /></div></div>
     </>
   );
 }

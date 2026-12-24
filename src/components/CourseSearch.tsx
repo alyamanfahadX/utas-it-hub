@@ -6,9 +6,9 @@ import { familyOf } from "@/lib/family";
 
 export type SearchItem = { code: string; en: string; ar: string; year: number };
 
-/** Course search in the header. "/" focuses it from anywhere; arrows and Enter pick a result. */
-export default function CourseSearch({ items, lang, label, placeholder, noResults, yearLabel, large = false }: {
-  items: SearchItem[]; lang: string; label: string; placeholder: string; noResults: string; yearLabel: string; large?: boolean;
+/** Course search. "/" focuses it from anywhere; arrows and Enter pick a result. */
+export default function CourseSearch({ items, lang, label, placeholder, noResults, yearLabel, large = false, autoFocus = false, onGo }: {
+  items: SearchItem[]; lang: string; label: string; placeholder: string; noResults: string; yearLabel: string; large?: boolean; autoFocus?: boolean; onGo?: () => void;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -41,6 +41,7 @@ export default function CourseSearch({ items, lang, label, placeholder, noResult
     setQ("");
     setOpen(false);
     input.current?.blur();
+    onGo?.();
     router.push(`/${lang}/course/${code}`);
   }
 
@@ -56,16 +57,17 @@ export default function CourseSearch({ items, lang, label, placeholder, noResult
     <div role="search" className="relative w-full" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <SearchIcon className="pointer-events-none absolute start-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-soft" />
       <input
-        ref={input} value={q} type="text" inputMode="search" autoComplete="off" spellCheck={false}
+        ref={input} value={q} type="text" autoFocus={autoFocus} inputMode="search" autoComplete="off" spellCheck={false}
         onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
         onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
         placeholder={placeholder} aria-label={label} role="combobox" aria-autocomplete="list"
         aria-expanded={shown} aria-controls={`${id}-list`} aria-activedescendant={shown && hits.length ? `${id}-${active}` : undefined}
-        className={`field ps-11 ${large ? "min-h-14 border-white text-lg" : ""}`}
+        className={`peer field border-white ps-11 ${large ? "min-h-15 text-lg" : ""}`}
       />
+      <kbd aria-hidden className="pointer-events-none absolute end-3.5 top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md border-[1.5px] border-line-2 font-sans text-sm leading-none text-soft peer-focus:hidden [@media(hover:hover)]:lg:flex">/</kbd>
       {shown && (
         <ul id={`${id}-list`} role="listbox" aria-label={label}
-          className="absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-lg bg-white py-1.5 text-start shadow-[0_12px_32px_rgb(23_28_70/0.22)] ring-1 ring-line">
+          className="open-down absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-lg bg-white py-1.5 text-start shadow-float">
           {hits.length === 0 && <li className="px-4 py-2.5 text-soft">{noResults}</li>}
           {hits.map((c, i) => (
             <li key={c.code} id={`${id}-${i}`} role="option" aria-selected={i === active} data-fam={familyOf(c.code)}

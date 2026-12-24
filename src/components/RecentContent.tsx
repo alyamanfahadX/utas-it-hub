@@ -11,16 +11,16 @@ export default async function RecentContent({ lang, t }: { lang: Locale; t: Dict
   const items = await getRecent(6);
   if (items.length === 0) return <p className="text-soft">{t.recentEmpty}</p>;
   return (
-    <ul className="grid gap-x-12 border-t border-line lg:grid-cols-2">
+    <ul className="border-t border-line">
       {items.map(({ file, quiz, at }) => {
         const entry = file ?? quiz!;
         const course = getCourse(entry.course_code);
         return (
           <li key={entry.id} data-fam={familyOf(entry.course_code)} className="border-b border-line">
-            <Link href={file ? `/${lang}/file/${file.id}` : `/${lang}/quiz/${entry.id}`} className="group flex items-center gap-4 py-4">
+            <Link href={file ? `/${lang}/file/${file.id}` : `/${lang}/quiz/${entry.id}`} className="group flex items-center gap-4 py-4 sm:gap-5">
               {file ? <FileBadge path={file.file_path} /> : <QuizBadge label={t.quiz} />}
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 font-medium leading-normal [overflow-wrap:anywhere] group-hover:text-blue"><bdi>{entry.title}</bdi></span>
+                <span className="line-clamp-2 font-medium leading-normal [overflow-wrap:anywhere] group-hover:text-blue sm:text-lg"><bdi>{entry.title}</bdi></span>
                 <span className="block text-sm text-soft">
                   {file ? t.kindLabels[file.kind] : countOf(lang, "question", quiz!.quiz_questions[0]?.count ?? 0)}
                   {" "}{t.inCourse} <bdi lang="en" className="font-medium text-deep">{course?.en ?? entry.course_code}</bdi>
@@ -36,5 +36,5 @@ export default async function RecentContent({ lang, t }: { lang: Locale; t: Dict
 }
 
 export function RecentSkeleton() {
-  return <div className="grid gap-x-12 gap-y-2 lg:grid-cols-2" aria-hidden>{[0, 1, 2, 3].map((i) => <div key={i} className="h-20 rounded-lg bg-wash" />)}</div>;
+  return <div className="grid gap-y-2" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-20 rounded-lg bg-wash" />)}</div>;
 }

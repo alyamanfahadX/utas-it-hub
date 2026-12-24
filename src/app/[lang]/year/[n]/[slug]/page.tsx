@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import PageHead from "@/components/PageHead";
+import DeskEnd from "@/components/DeskEnd";
+import PageMotion from "@/components/PageMotion";
 import SemesterTiles from "@/components/SemesterTiles";
+import YearHead from "@/components/YearHead";
 import { coursesBySemester, getTrack, levels, tracksForYear, years } from "@/lib/catalog";
 import { getContentCounts } from "@/lib/content";
 import { countOf, getDict, isLocale, locales } from "@/lib/i18n";
@@ -27,25 +29,26 @@ export default async function YearMajorPage({ params }: PageProps<"/[lang]/year/
   const semesters = coursesBySemester(year, slug);
   const count = semesters.reduce((a, [, l]) => a + l.length, 0);
   return (
-    <>
-      <PageHead back={{ href: `/${lang}/year/${year}`, label: `${t.year} ${year}` }} title={<bdi lang="en">{major.en}</bdi>}>
-        <p>{lang === "ar" ? major.descAr : major.descEn}</p>
-        <p className="mt-1"><bdi lang="en">{levels[year]}</bdi>{lang === "ar" ? "، " : ", "}{countOf(lang, "course", count)}</p>
-      </PageHead>
-      <div className="page mt-10"><SemesterTiles lang={lang} t={t} semesters={semesters} counts={getContentCounts()} level={2} /></div>
+    <PageMotion>
+      <YearHead n={year} title={<bdi lang="en">{major.en}</bdi>}
+        back={<Link href={`/${lang}/year/${year}`} className="link-desk mb-1 inline-block py-1 text-sm">{t.yearNames[year]}</Link>}>
+        <p className="text-haze sm:text-lg">{lang === "ar" ? major.descAr : major.descEn}</p>
+        <p className="mt-1 text-mist"><bdi lang="en">{levels[year]}</bdi>{t.listJoin}{countOf(lang, "course", count)}</p>
+      </YearHead>
       {majors.length > 1 && (
-        <nav aria-labelledby="others" className="page mt-20">
-          <h2 id="others" className="mb-3 text-lg">{t.otherMajors} {year}</h2>
-          <ul className="flex flex-wrap gap-2">
+        <nav aria-label={`${t.otherMajors} ${year}`} className="mt-9 overflow-x-auto [scrollbar-width:none]">
+          <ul className="page flex w-max min-w-full gap-1.5">
             {majors.map((m) => (
               <li key={m.slug}>
                 <Link href={`/${lang}/year/${year}/${m.slug}`} lang="en" aria-current={m.slug === slug ? "page" : undefined}
-                  className={`btn btn-small min-h-11 ${m.slug === slug ? "bg-ink text-white" : "btn-line"}`}>{m.en}</Link>
+                  className={`btn whitespace-nowrap ${m.slug === slug ? "bg-white text-ink" : "btn-desk"}`}>{m.en}</Link>
               </li>
             ))}
           </ul>
         </nav>
       )}
-    </>
+      <div className="page pt-10"><SemesterTiles lang={lang} t={t} semesters={semesters} counts={getContentCounts()} /></div>
+      <DeskEnd />
+    </PageMotion>
   );
 }
