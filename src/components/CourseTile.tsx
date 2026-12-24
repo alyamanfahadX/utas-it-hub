@@ -1,20 +1,27 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
+import IntentLink from "@/components/IntentLink";
 import { familyOf } from "@/lib/family";
+import { tidyName } from "@/lib/format";
+import { coverMotion, openCourse } from "@/lib/motion";
 
-/** Keep a trailing numeral ("Project II") on the same line as the word before it. */
-export const tidyName = (name: string) => name.replace(/ (I{1,3}|\(\w+\))$/, "\u00a0$1");
+// map: a fixed cell of the course map. desk: on its own page of courses. row: a wide, low one next to its wires.
+const sizes = { map: "justify-between gap-1.5 px-[0.6875rem] py-2.5", desk: "min-h-34 justify-between gap-3 px-4 pb-3.5 pt-3 text-[0.9375rem] sm:text-base", row: "justify-center gap-2 px-4 py-2.5 text-[0.9375rem]" };
 
-/** A course as a small notebook: pale while it is empty, filled once `badge` hangs a ribbon on it. */
-export default function CourseTile({ code, name, lang, badge, dimmed = false, active = false, className = "" }: {
-  code: string; name: string; lang: string; badge?: ReactNode; dimmed?: boolean; active?: boolean; className?: string;
+/**
+ * A course as a small notebook on the desk: unlit while it is empty, lit once `badge` hangs a ribbon on it.
+ * Opening it grows it into the cover of its page, so a page may only show each course once.
+ */
+export default function CourseTile({ code, name, lang, badge, size = "map", faded = false, active = false }: {
+  code: string; name: string; lang: string; badge?: ReactNode; size?: keyof typeof sizes; faded?: boolean; active?: boolean;
 }) {
   return (
-    <Link href={`/${lang}/course/${code}`} data-code={code} data-fam={familyOf(code)} prefetch={false}
-      className={`notebook group/tile relative flex min-h-[6rem] flex-col justify-between gap-2 bg-tint px-3 pb-2.5 pt-3 ring-ink transition-[opacity,background-color,box-shadow] duration-150 hover:ring-2 has-[[data-ribbon]]:bg-cover has-[[data-ribbon]]:text-white ${active ? "ring-2" : ""} ${dimmed ? "opacity-25" : ""} ${className}`}>
-      <span className="text-sm font-medium leading-[1.3]"><bdi lang="en">{tidyName(name)}</bdi></span>
-      <span dir="ltr" lang="en" className="self-start text-xs leading-none tabular-nums text-deep group-has-[[data-ribbon]]/tile:text-white/85">{code}</span>
-      {badge}
-    </Link>
+    <ViewTransition name={`course-${code}`} share={coverMotion(code)} default="none">
+      <IntentLink href={`/${lang}/course/${code}`} transitionTypes={openCourse(code)} data-code={code} data-fam={familyOf(code)}
+        className={`notebook group/tile relative flex flex-col bg-dim text-white outline-white transition-[opacity,background-color] duration-(--change) hover:outline-[2.5px] has-[[data-ribbon]]:bg-cover ${active ? "outline-[2.5px]" : ""} ${faded ? "opacity-25" : ""} ${sizes[size]}`}>
+        <span className={`font-medium leading-[1.26] ${size === "map" ? "line-clamp-4 max-[22.5rem]:line-clamp-5" : ""}`}><bdi lang="en">{tidyName(name)}</bdi></span>
+        <span dir="ltr" lang="en" className="self-start text-xs leading-none tabular-nums text-lite group-has-[[data-ribbon]]/tile:text-white">{code}</span>
+        {badge}
+      </IntentLink>
+    </ViewTransition>
   );
 }

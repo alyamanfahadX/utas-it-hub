@@ -30,22 +30,22 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
     <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${thmanyah ? "font-thmanyah" : plex.variable} h-full`} data-scroll-behavior="smooth">
       {thmanyah && <head><script async src={thmanyah} fetchPriority="high" /></head>}
       <body className="flex min-h-full flex-col">
-        <a href="#main" className="btn btn-solid absolute start-4 top-2 z-50 -translate-y-24 focus:translate-y-0">{t.skip}</a>
+        <a href="#main" className="btn btn-give absolute start-4 top-2 z-50 -translate-y-24 focus:translate-y-0">{t.skip}</a>
         <SiteHeader lang={lang} t={t} years={years} items={searchItems} />
-        <main id="main" className="flex-1 pb-20">{children}</main>
-        <footer className="on-dark bg-ink text-white">
-          <div className="page grid grid-cols-[auto_1fr] gap-x-12 gap-y-10 py-12 lg:grid-cols-[1fr_auto_auto] lg:gap-x-20">
+        <main id="main" className="flex-1">{children}</main>
+        <footer>
+          <div className="page grid grid-cols-[auto_1fr] gap-x-12 gap-y-10 py-14 lg:grid-cols-[1fr_auto_auto] lg:gap-x-20 lg:py-16">
             <div className="col-span-2 max-w-sm lg:col-span-1">
               <Image src="/logo/bilingual-reverse.svg" alt={t.siteName} width={152} height={34} className="h-12 w-auto" />
-              <p className="mt-5 text-white/80">{t.footer}</p>
-              <Link href={`/${lang}/contribute`} className="btn mt-6 border-[1.5px] border-white/40 hover:border-white">{t.contribute}</Link>
+              <p className="mt-5 text-haze">{t.footer}</p>
+              <Link href={`/${lang}/contribute`} className="btn btn-desk mt-6">{t.contribute}</Link>
             </div>
             <nav aria-labelledby="footer-years">
-              <h2 id="footer-years" className="mb-2 font-sans text-base">{t.studyYears}</h2>
+              <h2 id="footer-years" className="mb-2 text-base">{t.studyYears}</h2>
               <ul>{years.map((n) => <li key={n}><Link href={`/${lang}/year/${n}`} className="footer-link">{t.year} {n}</Link></li>)}</ul>
             </nav>
             <nav aria-labelledby="footer-majors">
-              <h2 id="footer-majors" className="mb-2 font-sans text-base">{t.majors}</h2>
+              <h2 id="footer-majors" className="mb-2 text-base">{t.majors}</h2>
               <ul>
                 {majors.map((m) => {
                   const year = years.filter((n) => tracksForYear(n).some((x) => x.slug === m.slug))[0];

@@ -9,6 +9,17 @@ export function QuizStatus({ quizId, t }: { quizId: string; t: Dict }) {
   return best ? <span className="font-medium text-good">{t.bestScore}: <bdi className="tabular-nums">{best.score} {t.outOf} {best.total}</bdi></span> : null;
 }
 
+/** The answer sheet at a glance: a bubble per question, filled in as far as the student's best score goes. */
+export function QuizBubbles({ quizId, total }: { quizId: string; total: number }) {
+  const { best } = useSaved(quizId);
+  const filled = best ? Math.round((best.score / best.total) * total) : 0;
+  return (
+    <span aria-hidden className="mt-4 flex flex-wrap gap-1.5">
+      {Array.from({ length: Math.min(total, 60) }, (_, i) => <span key={i} className={`h-3.5 w-3.5 rounded-full border-[1.5px] ${i < filled ? "border-good bg-good" : "border-edge bg-white"}`} />)}
+    </span>
+  );
+}
+
 export function QuizLink({ quizId, href, t }: { quizId: string; href: string; t: Dict }) {
   const { run } = useSaved(quizId);
   return <Link href={href} className="btn btn-solid max-sm:w-full">{run ? t.resume : t.startQuiz}</Link>;

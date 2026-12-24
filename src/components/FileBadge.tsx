@@ -19,7 +19,7 @@ export function QuizBadge({ label }: { label: string }) {
   return (
     <span lang="en" className={`${page} text-white`}>
       <svg viewBox="0 0 40 48" className="absolute inset-0" aria-hidden>
-        <rect x=".6" y=".6" width="38.8" height="46.8" rx="4.5" fill="#171c46" />
+        <rect x=".6" y=".6" width="38.8" height="46.8" rx="4.5" className="fill-ink" />
         <circle cx="20" cy="17" r="7.5" fill="none" stroke="#fff" strokeWidth="1.75" /><path d="m16.7 17.2 2.4 2.4 4.4-4.8" fill="none" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <span className="relative">{label}</span>

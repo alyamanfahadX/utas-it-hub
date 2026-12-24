@@ -1,23 +1,33 @@
+/* Hallmark · redesign (brand kept: logo, navy + ribbon, Thmanyah Sans) · macrostructure: desk map · genre: utilitarian */
 @import "tailwindcss";
 
 /*
- * Design system: "notebooks", drawn from the logo.
- * - A course is a notebook. Its colour is its subject family (see src/lib/family.ts).
- * - A course with nothing in it yet is a pale cover; once it has files or quizzes the
- *   cover fills in and a yellow ribbon marks it with the number of items inside.
- * - Yellow is only ever the ribbon, or an invitation to add something.
- * Set data-fam="software" on an element, then use bg-cover / bg-tint / text-deep inside it.
+ * Design system: "notebooks on a desk", drawn from the logo.
+ * - The navy page is the desk. Browsing happens on it: years, the course map, majors.
+ * - Reading happens on paper: a white `sheet` lying on the desk (files, quizzes, forms).
+ * - A course is a notebook. Its colour is its subject family (see src/lib/family.ts). It lies there
+ *   unlit while it is empty; once it has files or quizzes the cover lights up and a ribbon counts them.
+ * - Yellow is only ever a ribbon, or an invitation to add something.
+ * - Large numbers are set in the logo's own block shapes (src/components/BlockNumber.tsx).
+ * Set data-fam="software" on an element, then use bg-cover / bg-dim / text-lite / bg-tint / text-deep inside it.
  */
 @theme {
   --font-sans: var(--font-site), ui-sans-serif, system-ui, sans-serif;
 
   --color-ink: #171c46;
   --color-ink-2: #232a5e;
+  --color-ink-3: #343c78;
+  --color-wire: #4d5799;
+  --color-mist: #aab2dc;
+  --color-haze: #d5daf3;
   --color-soft: #535a80;
   --color-line: #dfe3ee;
+  --color-line-2: #c3c8da;
+  --color-edge: #8088a8;
   --color-wash: #f4f6fa;
   --color-blue: #2b4fb0;
   --color-ribbon: #f1b721;
+  --color-ribbon-2: #ffd152;
   --color-good: #14713f;
   --color-good-wash: #e4f3ea;
   --color-bad: #b3261e;
@@ -35,80 +45,147 @@
   --text-xl--line-height: 1.4;
   --text-2xl: 2rem;
   --text-2xl--line-height: 1.3;
-  --text-3xl: 2.625rem;
-  --text-3xl--line-height: 1.22;
-  --text-4xl: 3.5rem;
-  --text-4xl--line-height: 1.18;
+  --text-3xl: clamp(2rem, 1.6rem + 1.7vw, 2.75rem);
+  --text-3xl--line-height: 1.3;
+  --text-4xl: clamp(2.25rem, 1.35rem + 3.8vw, 3.75rem);
+  --text-4xl--line-height: 1.16;
+
+  --shadow-float: 0 16px 40px rgb(8 10 36 / 0.45);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 @theme inline {
   --color-cover: var(--fam);
+  --color-print: color-mix(in oklab, var(--fam) 85%, var(--color-ink));
+  --color-dim: var(--dim);
+  --color-lite: var(--lite);
   --color-tint: var(--tint);
   --color-deep: var(--deep);
 }
 
 @layer base {
-  /* fam: filled cover, white text on it is at least 5.8:1. tint: empty cover. deep: text on the tint. */
-  :root, [data-fam="general"] { --fam: #4a5478; --tint: #edf0f6; --deep: #4a5478; }
-  :root { color-scheme: light; }
-  [data-fam="software"] { --fam: #2b4fb0; --tint: #e6edfc; --deep: #2b4fb0; }
-  [data-fam="data"] { --fam: #b23e0b; --tint: #fdeadf; --deep: #a3380a; }
-  [data-fam="security"] { --fam: #7a2348; --tint: #f9e6ee; --deep: #7a2348; }
-  [data-fam="systems"] { --fam: #0b6665; --tint: #ddf2f1; --deep: #0b6665; }
-  [data-fam="business"] { --fam: #35692c; --tint: #e6f2e0; --deep: #35692c; }
-  [data-fam="math"] { --fam: #5d3f94; --tint: #efe9fa; --deep: #5d3f94; }
+  /*
+   * fam: lit cover (white text at least 4.6:1). dim: unlit cover on the desk. lite: text on dim (at least 6:1).
+   * tint: pale cover on paper. deep: text on paper and tint (at least 7:1).
+   */
+  :root, [data-fam="general"] { --fam: #5d678c; --dim: #303756; --lite: #b8c3e5; --tint: #edf0f8; --deep: #434b69; }
+  [data-fam="software"] { --fam: #3b6ee5; --dim: #22366a; --lite: #9dbdff; --tint: #e6f1ff; --deep: #1d43a3; }
+  [data-fam="data"] { --fam: #c54e13; --dim: #593026; --lite: #f9b189; --tint: #ffeae1; --deep: #882800; }
+  [data-fam="security"] { --fam: #c13069; --dim: #5a243b; --lite: #faa9c1; --tint: #ffe8ee; --deep: #8b1246; }
+  [data-fam="systems"] { --fam: #00817b; --dim: #0b4348; --lite: #7ddad4; --tint: #e2f5f3; --deep: #005b57; }
+  [data-fam="business"] { --fam: #42833b; --dim: #254430; --lite: #a5dc9f; --tint: #e7f5e5; --deep: #255b20; }
+  [data-fam="math"] { --fam: #8352c7; --dim: #3e2c67; --lite: #ceb6fc; --tint: #f3ecff; --deep: #5b3290; }
 
   .font-thmanyah { --font-site: "Thmanyah Sans"; }
 
-  html { scroll-behavior: smooth; }
-  body { @apply bg-white text-base text-ink antialiased; }
-  h1, h2 { @apply font-bold; text-wrap: balance; }
-  h3 { @apply font-bold; text-wrap: balance; }
+  :root {
+    color-scheme: light;
+    /* Durations: a press, a change of state, something arriving or moving across the page. */
+    --press: 120ms;
+    --change: 220ms;
+    --move: 420ms;
+    /* Reading direction, for anything that slides sideways. */
+    --dir: 1;
+    --spine: 1.75rem;
+  }
+  :root[dir="rtl"] { --dir: -1; }
+  @media (width >= 48rem) { :root { --spine: 3rem; } }
+
+  html { scroll-behavior: smooth; background: var(--color-ink); }
+  html, body { overflow-x: clip; }
+  body { @apply bg-ink text-base text-white antialiased; }
+  h1, h2, h3 { @apply font-bold; min-width: 0; overflow-wrap: break-word; text-wrap: balance; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-ribbon); color: var(--color-ink); }
-  :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; }
-  .on-dark :focus-visible { outline-color: var(--color-ribbon); }
+  :focus-visible { outline: 3px solid var(--color-ribbon); outline-offset: 2px; }
+  .sheet :focus-visible { outline-color: var(--color-blue); }
+  .sheet .on-dark :focus-visible { outline-color: var(--color-ribbon); }
   button:not(:disabled), summary, select { cursor: pointer; }
   /* An empty dir="auto" field counts as left to right, which would strand Arabic placeholders. */
   [dir="rtl"] [dir="auto"]:placeholder-shown { direction: rtl; }
+  select option { background: var(--color-white); color: var(--color-ink); }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
   }
 }
 
 @utility page {
-  @apply mx-auto w-full max-w-[1360px] px-5 sm:px-8;
+  @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-10;
 }
-/* Bound edge square, open edge rounded: the notebook silhouette, in both directions. */
+/* Paper on the desk. Like the notebook in the logo, it is rounded on the spine side only. */
+@utility sheet {
+  @apply bg-white text-ink;
+  border-start-start-radius: var(--spine);
+  border-end-start-radius: var(--spine);
+  /* Moves as one piece between pages (end of this file). React puts its own name on the element, so ours has to win. */
+  view-transition-name: paper !important;
+  view-transition-class: none !important;
+}
+/* Bound edge square, open edge rounded: a small notebook, in both directions. */
 @utility notebook {
   border-start-start-radius: 3px;
   border-end-start-radius: 3px;
   border-start-end-radius: 10px;
   border-end-end-radius: 10px;
 }
+/* The same notebook at page size, in the logo's proportions: the pages show between the two covers. */
+@utility big-book {
+  @apply relative bg-cover pb-[calc(var(--spine)*0.36)] text-white;
+  border-start-start-radius: var(--spine);
+  border-end-start-radius: var(--spine);
+  border-start-end-radius: calc(var(--spine) * 0.5);
+  border-end-end-radius: calc(var(--spine) * 0.3);
+  &::after {
+    content: "";
+    display: block;
+    height: calc(var(--spine) * 0.36);
+    margin-inline-start: calc(var(--spine) * 0.7);
+    background: var(--color-white);
+    border-start-start-radius: 99px;
+    border-end-start-radius: 99px;
+  }
+}
 /* The bookmark from the logo: a strip with a notch cut from its foot. */
 @utility ribbon {
   background: var(--color-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--notch, 6px)), 0 100%);
 }
+/* Goes around a ribbon that slides out from between the pages. */
+@utility ribbon-slot {
+  overflow: clip;
+  & > .ribbon { animation: ribbon-drop 560ms var(--ease-out) var(--at, 0ms) both; }
+}
 @utility footer-link {
-  @apply inline-flex min-h-9 items-center text-white/80 underline-offset-4 hover:text-white hover:underline;
+  @apply inline-flex min-h-9 items-center text-haze underline-offset-4 hover:text-white hover:underline;
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-base font-medium leading-tight transition-colors disabled:opacity-45;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-base font-medium leading-tight disabled:opacity-45;
+  transition: background-color var(--press), border-color var(--press), color var(--press), transform var(--press);
+  &:active:not(:disabled) { transform: scale(0.98); }
 }
 @utility btn-solid {
   @apply bg-ink text-white enabled:hover:bg-blue [a&]:hover:bg-blue;
 }
+/* An invitation to add something: the only yellow button. */
+@utility btn-give {
+  @apply bg-ribbon font-bold text-ink hover:bg-ribbon-2;
+}
 @utility btn-line {
-  @apply border-[1.5px] border-line bg-white text-ink hover:border-ink;
+  @apply border-[1.5px] border-line-2 bg-white text-ink hover:border-ink;
+}
+/* The quiet button on the desk. */
+@utility btn-desk {
+  @apply border-[1.5px] border-wire text-white hover:border-white;
 }
 @utility btn-small {
   @apply min-h-9 px-3.5 py-1 text-sm;
 }
 @utility field {
-  @apply min-h-12 w-full rounded-lg border-[1.5px] border-[#8d93b0] bg-white px-3.5 py-2 text-base text-ink outline-none transition-colors placeholder:text-soft/80 hover:border-ink focus:border-blue focus:ring-3 focus:ring-blue/20;
+  @apply min-h-12 w-full rounded-lg border-[1.5px] border-edge bg-white px-3.5 py-2 text-base text-ink outline-none transition-colors placeholder:text-soft/80 hover:border-ink focus:border-blue focus:ring-3 focus:ring-blue/20;
 }
 /* Selects get our own arrow, on the reading end of the box. */
 @utility field-select {
@@ -118,12 +195,164 @@
   background-size: 1.25rem;
   background-position: right 0.875rem center;
   padding-inline-end: 2.75rem;
-  &:dir(rtl) { background-position: left 0.875rem center; }
+  [dir="rtl"] & { background-position: left 0.875rem center; }
+}
+/* The same select on the desk. */
+@utility desk-select {
+  appearance: none;
+  background: var(--color-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.5rem center / 1.125rem;
+  padding-inline-end: 1.875rem;
+  [dir="rtl"] & { background-position: left 0.5rem center; }
 }
 @utility link {
   @apply font-medium text-blue underline decoration-blue/35 decoration-[1.5px] underline-offset-4 hover:decoration-blue;
 }
+@utility link-desk {
+  @apply font-medium text-white underline decoration-white/45 decoration-[1.5px] underline-offset-4 hover:decoration-white;
+}
+/* A row of choices with one picked: the options are labels or links inside it. */
+@utility choices {
+  @apply flex flex-wrap gap-1 rounded-xl bg-wash p-1;
+}
+@utility choice {
+  @apply flex min-h-11 items-center justify-center rounded-lg px-4 font-medium leading-tight text-soft transition-colors hover:text-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue aria-pressed:bg-ink aria-pressed:text-white;
+}
 
-/* The home page has its own, bigger search, so the header drops the small one. Outside the layers, to win over utilities. */
-body:has([data-hero-search]) [data-header-search] { display: none; }
-body:has([data-hero-search]) [data-header-actions] { margin-inline-start: auto; }
+/*
+ * The course map: four years side by side, two semesters each, over one drawing of the wires.
+ * Every horizontal size is a share of the map's width, so the drawing fits at any width.
+ * --gap is 28 of the 1360 units src/lib/planMap.ts draws in; inside a year it is the same length.
+ */
+@layer components {
+  .map-scroll { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0.25rem 1.25rem 1rem; scroll-padding-inline: 1.25rem; }
+  .map-scroll::-webkit-scrollbar { display: none; }
+  .map { --row: 108px; --gap-y: 16px; --head: 5.25rem; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2.0588%; width: calc((100% - 0.75rem) * 4); }
+  /* The narrowest phones need a fifth line for the longest name. Row and gap grow together, so the wires still meet the cells. */
+  @media (width < 22.5rem) { .map { --row: 121.5px; --gap-y: 18px; } }
+  .map-year { scroll-snap-align: start; min-width: 0; container-type: inline-size; }
+  /* Long names have to fit four lines of a cell, so the text shrinks a little with the column. */
+  .map-year [data-code] { font-size: clamp(0.84375rem, 4.55cqi, 0.9375rem); }
+  .map-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8.7774%; }
+  .map-list { display: grid; grid-template-rows: repeat(var(--rows), var(--row)); row-gap: var(--gap-y); }
+  .map-wires { position: absolute; inset-inline: 0; top: var(--head); width: 100%; height: calc(100% - var(--head)); overflow: visible; pointer-events: none; }
+  @media (width >= 40rem) {
+    .map-scroll { padding-inline: 2rem; scroll-padding-inline: 2rem; }
+    .map { width: calc((100% - 0.75rem) * 2); }
+  }
+  @media (width >= 64rem) {
+    .map-scroll { padding-inline: 2.5rem; scroll-padding-inline: 2.5rem; }
+    .map { width: max(100%, 75rem); }
+  }
+  @media (width >= 80rem) { .map-scroll { overflow: visible; max-width: 1440px; margin-inline: auto; } }
+
+  /* One course and its neighbours. Stacked on small screens; from 56rem up, three columns wired together. */
+  .links-map { display: grid; gap: 0.75rem; }
+  .links-title { font-size: var(--text-base); line-height: 1.5; }
+  .links-title.links-after { margin-top: 1rem; }
+  .links-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; grid-auto-rows: minmax(5.25rem, auto); }
+  .links-this, .links-wires { display: none; }
+  @media (width >= 56rem) {
+    .links-map { --row: 84px; --step: 100px; position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10.2941%; row-gap: 1rem; grid-template-rows: auto calc(var(--rows) * var(--step) - 16px); }
+    .links-title { grid-row: 1; grid-column: 1; align-self: end; }
+    .links-title.links-after { grid-column: 3; margin: 0; }
+    .links-list { grid-row: 2; grid-column: 1; display: block; position: relative; }
+    .links-list.links-after { grid-column: 3; }
+    .links-list > li { position: absolute; inset-inline: 0; height: var(--row); top: calc(var(--y) * var(--step)); }
+    .links-this { display: block; grid-row: 2; grid-column: 2; height: var(--row); margin-top: calc(var(--y) * var(--step)); }
+    .links-wires { display: block; grid-row: 2; grid-column: 1 / -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  }
+
+  .wire { fill: none; stroke: var(--color-wire); stroke-width: 1.5; transition: opacity var(--change); }
+  .wires-faded .wire { opacity: 0.3; }
+  .wire-live { fill: none; stroke: var(--color-white); stroke-width: 2.5; stroke-linecap: round; animation: wire-draw 340ms var(--ease-in-out) var(--at, 0ms) both; }
+  .map-wires[data-draw="wait"] .wire { visibility: hidden; }
+  .map-wires[data-draw="go"] .wire { animation: wire-draw 520ms var(--ease-in-out) var(--at, 0ms) both; }
+  .map-wires[data-draw="swap"] { animation: fade-in var(--change) var(--change) both; }
+
+  /* A drawn tick or cross: the pen goes down once the bubble is filled. */
+  .pen path { stroke-dasharray: 1; animation: pen 260ms var(--ease-out) 90ms both; }
+  .fill-in { animation: fill-in 200ms var(--ease-out) both; }
+  .arrive { animation: arrive var(--move) var(--ease-out) var(--at, 0ms) both; }
+  .turn { animation: turn 300ms var(--ease-out) both; }
+  /* Sending: how long is unknown, so a bar runs along the foot of the button. */
+  .working { position: relative; overflow: clip; }
+  .working::after { content: ""; position: absolute; bottom: 0; inset-inline-start: 0; width: 33.4%; height: 4px; background: var(--color-ribbon); animation: working 1.1s linear infinite; }
+  .open-down { transform-origin: top; animation: open-down 160ms var(--ease-out) both; }
+}
+
+@keyframes ribbon-drop { from { transform: translateY(-101%); } }
+@keyframes wire-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pen { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fill-in { from { transform: scale(0.35); opacity: 0; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+@keyframes turn { from { opacity: 0; transform: translateX(calc(var(--turn, 1) * var(--dir) * 28px)); } }
+@keyframes open-down { from { opacity: 0; transform: translateY(-6px) scaleY(0.97); } }
+@keyframes slide-in { from { transform: translateX(calc(var(--side) * var(--dir) * 56px)); } }
+@keyframes slide-out { to { transform: translateX(calc(var(--side) * var(--dir) * -56px)); } }
+@keyframes rise { from { transform: translateY(18px); } }
+@keyframes spine-round {
+  from { border-start-start-radius: 3px; border-end-start-radius: 3px; }
+  to { border-start-start-radius: var(--spine); border-end-start-radius: var(--spine); }
+}
+@keyframes paper-up { from { transform: translateY(100vh); } }
+@keyframes paper-down { to { transform: translateY(100vh); } }
+@keyframes working { from { transform: translateX(calc(var(--dir) * -100%)); } to { transform: translateX(calc(var(--dir) * 300%)); } }
+
+/*
+ * Moving between pages (React <ViewTransition>, see src/lib/motion.ts for who uses which class).
+ * The header stays put. The old page leaves quickly, so its words don't mix with the new ones.
+ */
+/* React shrinks this box to nothing. Right to left it would shrink to the right edge and take every snapshot off screen. */
+::view-transition { right: auto; pointer-events: none; }
+::view-transition-group(site-header) { animation: none; z-index: 100; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+::view-transition-group(here) { z-index: 101; animation-duration: var(--move); animation-timing-function: var(--ease-out); }
+::view-transition-new(here):only-child { animation: ribbon-drop var(--move) var(--ease-out) both; }
+::view-transition-old(here):only-child { animation: fade-out 100ms linear both; }
+
+::view-transition-old(.page) { animation: fade-out 90ms linear both; }
+::view-transition-new(.page) { animation: fade-in 180ms linear 60ms both, rise var(--move) var(--ease-out) both; }
+::view-transition-old(.page-next) { --side: 1; animation: fade-out 90ms linear both, slide-out var(--move) var(--ease-out) both; }
+::view-transition-new(.page-next) { --side: 1; animation: fade-in 180ms linear 60ms both, slide-in var(--move) var(--ease-out) both; }
+::view-transition-old(.page-back) { --side: -1; animation: fade-out 90ms linear both, slide-out var(--move) var(--ease-out) both; }
+::view-transition-new(.page-back) { --side: -1; animation: fade-in 180ms linear 60ms both, slide-in var(--move) var(--ease-out) both; }
+
+/* Paper slides up onto the desk, and off it again. Between two pages on paper it stays, and only the text on it changes. */
+::view-transition-group(paper) { z-index: 5; animation-duration: var(--move); animation-timing-function: var(--ease-out); }
+::view-transition-old(paper), ::view-transition-new(paper) { mix-blend-mode: normal; }
+::view-transition-old(paper) { z-index: 1; animation: fade-out 120ms linear both; }
+::view-transition-new(paper) { animation: none; }
+::view-transition-new(paper):only-child { animation: paper-up var(--move) var(--ease-out) both; }
+::view-transition-old(paper):only-child { animation: paper-down 200ms var(--ease-in) both; }
+
+/* A course opens: the box grows with the cover already in it, while the tile's words go out on top. Closing runs the other way. */
+::view-transition-group(.cover), ::view-transition-group(.uncover) { z-index: 10; animation-duration: 480ms; animation-timing-function: var(--ease-out); }
+::view-transition-image-pair(.cover), ::view-transition-image-pair(.uncover) { overflow: clip; border-start-end-radius: 10px; border-end-end-radius: 10px; animation: spine-round 480ms var(--ease-out) both; }
+::view-transition-image-pair(.uncover) { animation-direction: reverse; animation-timing-function: var(--ease-in); }
+::view-transition-old(.cover), ::view-transition-new(.cover), ::view-transition-old(.uncover), ::view-transition-new(.uncover) { inset-inline-start: 0; mix-blend-mode: normal; }
+::view-transition-new(.cover), ::view-transition-old(.uncover) { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+:root[dir="rtl"]::view-transition-new(.cover), :root[dir="rtl"]::view-transition-old(.uncover) { object-position: top right; }
+::view-transition-old(.cover), ::view-transition-new(.uncover) { width: auto; height: auto; }
+::view-transition-old(.cover) { z-index: 1; animation: fade-out 130ms linear both; }
+::view-transition-new(.cover) { animation: none; }
+::view-transition-old(.uncover) { animation: fade-out 140ms linear 140ms both; }
+::view-transition-new(.uncover) { animation: fade-in 120ms linear 140ms both; }
+/* The tile it would shrink into is off screen, so the cover leaves with its page. */
+::view-transition-old(.uncover):only-child { animation: fade-out 90ms linear both; }
+
+/* The ribbon hangs over the paper, so it can't travel with the page under it. It drops once the cover has landed. */
+::view-transition-group(course-ribbon) { z-index: 11; overflow: clip; }
+::view-transition-old(course-ribbon):only-child { animation: fade-out 90ms linear both; }
+::view-transition-new(course-ribbon):only-child { animation: ribbon-drop 280ms var(--ease-out) 200ms both; }
+
+::view-transition-group(.book) { z-index: 9; animation-duration: 480ms; animation-timing-function: var(--ease-out); }
+::view-transition-old(.book), ::view-transition-new(.book) { width: 100%; height: 100%; mix-blend-mode: normal; }
+::view-transition-old(.book) { animation: fade-out 120ms linear 80ms both; }
+::view-transition-new(.book) { animation: fade-in 120ms linear 40ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}

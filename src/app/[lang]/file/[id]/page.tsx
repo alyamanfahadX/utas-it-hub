@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import DeskEnd from "@/components/DeskEnd";
 import { FileBadge } from "@/components/FileBadge";
+import FileRow from "@/components/FileRow";
 import { DownloadIcon } from "@/components/icons";
-import PageHead from "@/components/PageHead";
+import PageHead, { PageHeadSkeleton } from "@/components/PageHead";
+import PageMotion from "@/components/PageMotion";
 import { getCourse } from "@/lib/catalog";
-import type { PublicFile } from "@/lib/content";
+import { getCourseContent, type PublicFile } from "@/lib/content";
 import { formatDate, formatSize } from "@/lib/format";
-import { getDict, isLocale, type Dict } from "@/lib/i18n";
+import { getDict, isLocale, type Dict, type Locale } from "@/lib/i18n";
 import { fileFamily, fileUrl, officeViewer, supabase } from "@/lib/supabase";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -27,42 +30,59 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   const url = fileUrl(f.file_path);
   const family = fileFamily(f.file_path);
   const download = (
-    <a href={`${url}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn btn-solid"><DownloadIcon className="h-5 w-5" />{t.download}</a>
+    <a href={`${url}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn bg-white text-ink hover:bg-haze"><DownloadIcon className="h-5 w-5" />{t.download}</a>
   );
   return (
     <>
       <PageHead back={{ href: `/${lang}/course/${f.course_code}`, label: <bdi lang="en">{course?.en ?? f.course_code}</bdi> }}
         title={<bdi>{f.title}</bdi>} action={family === "other" ? undefined : download}>
-        {f.description && <p className="mb-1 text-ink"><bdi>{f.description}</bdi></p>}
+        {f.description && <p className="mb-1 text-white"><bdi>{f.description}</bdi></p>}
         <p className="text-sm">
           {[t.kindLabels[f.kind], formatDate(f.created_at, lang), formatSize(f.file_size, lang)].filter(Boolean)
-            .map((part, i) => <span key={part}>{i > 0 && (lang === "ar" ? "، " : ", ")}<bdi>{part}</bdi></span>)}
+            .map((part, i) => <span key={part}>{i > 0 && t.listJoin}<bdi>{part}</bdi></span>)}
         </p>
       </PageHead>
-      <div className="page mt-6">
+      <div className="page">
         {(family === "pdf" || family === "office") && (
-          <iframe src={family === "pdf" ? url : officeViewer(url)} title={f.title} className="h-[82dvh] w-full rounded-md border-[1.5px] border-line bg-wash" />
+          <iframe src={family === "pdf" ? url : officeViewer(url)} title={f.title} className="h-[86dvh] w-full rounded-lg bg-white" />
         )}
         {family === "image" && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={f.title} className="mx-auto max-h-[85dvh] w-auto rounded-md border-[1.5px] border-line" />
+          <img src={url} alt={f.title} className="mx-auto max-h-[86dvh] w-auto rounded-lg bg-white" />
         )}
         {family === "other" && (
-          <div className="flex flex-col items-start gap-5 rounded-md bg-wash p-7 sm:p-10">
+          <div className="flex flex-col items-start gap-5 rounded-lg bg-white p-7 text-ink sm:p-10">
             <FileBadge path={f.file_path} />
             <p>{t.noPreview}</p>
             {download}
           </div>
         )}
       </div>
+      <Suspense fallback={null}><SameCourse file={f} lang={lang} t={t} /></Suspense>
     </>
+  );
+}
+
+/** The rest of the course's files, so finishing one leads to the next. */
+async function SameCourse({ file, lang, t }: { file: PublicFile; lang: Locale; t: Dict }) {
+  const others = (await getCourseContent(file.course_code)).files.filter((f) => f.id !== file.id).slice(0, 6);
+  if (others.length === 0) return <DeskEnd />;
+  return (
+    <div className="sheet mt-12">
+      <section aria-labelledby="same" className="page pb-16 pt-14 sm:pb-20">
+        <h2 id="same" className="mb-2 text-2xl">{t.sameCourse}</h2>
+        <ul className="grid gap-x-14 lg:grid-cols-2">{others.map((f) => <FileRow key={f.id} file={f} lang={lang} t={t} />)}</ul>
+      </section>
+    </div>
   );
 }
 
 export default function FilePage({ params }: PageProps<"/[lang]/file/[id]">) {
   return (
-    <Suspense fallback={<div className="page pt-12" aria-hidden><div className="h-12 w-2/3 rounded-lg bg-wash" /><div className="mt-8 h-[75dvh] rounded-md bg-wash" /></div>}>
-      <Viewer params={params} />
-    </Suspense>
+    <PageMotion>
+      <Suspense fallback={<><PageHeadSkeleton /><div className="page" aria-hidden><div className="h-[86dvh] rounded-lg bg-ink-2" /></div></>}>
+        <Viewer params={params} />
+      </Suspense>
+    </PageMotion>
   );
 }

@@ -11,24 +11,27 @@ const letters = ["A", "B", "C", "D", "E", "F"];
 export default function QuizQuestion({ q, n, t, item, onPick, headingRef }: {
   q: Q; n: number; t: Dict; item: RunItem; onPick?: (option: number) => void; headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
+  const live = onPick !== undefined; // in a list of answers nothing moves
   const { picked, checked } = item;
   const right = picked === q.correct_index;
   return (
     <div>
-      <h2 ref={headingRef} tabIndex={-1} dir={dirOf(q.question)} className="whitespace-pre-line scroll-mt-24 font-sans text-lg leading-normal outline-none [text-wrap:pretty] sm:text-xl"><span className="sr-only">{t.question} {n}: </span>{q.question}</h2>
-      <div className="mt-5 grid gap-2" role="group" aria-label={`${t.question} ${n}`}>
+      <h2 ref={headingRef} tabIndex={-1} dir={dirOf(q.question)} className="whitespace-pre-line scroll-mt-24 font-sans text-xl leading-normal outline-none [text-wrap:pretty]"><span className="sr-only">{t.question} {n}: </span>{q.question}</h2>
+      <div className="mt-6 grid gap-2.5" role="group" aria-label={`${t.question} ${n}`}>
         {item.order.map((option, place) => {
           const text = q.options[option];
           const isPicked = picked === option;
           const isAnswer = checked && option === q.correct_index;
           const isMiss = checked && isPicked && !isAnswer;
-          const row = isAnswer ? "border-good bg-good-wash" : isMiss ? "border-bad bg-bad-wash" : isPicked ? "border-ink bg-wash" : checked ? "border-line" : "border-[#c3c8da] hover:border-ink";
-          const bubble = isAnswer ? "border-good bg-good text-white" : isMiss ? "border-bad bg-bad text-white" : isPicked ? "border-ink bg-ink text-white" : "border-ink/40 text-ink";
+          const row = isAnswer ? "border-good bg-good-wash" : isMiss ? "border-bad bg-bad-wash" : isPicked ? "border-ink bg-wash" : checked ? "border-line" : "border-line-2 hover:border-ink";
+          const bubble = isAnswer ? "border-good text-white" : isMiss ? "border-bad text-white" : isPicked ? "border-ink text-white" : "border-ink/40 text-ink";
+          const fill = isAnswer ? "bg-good" : isMiss ? "bg-bad" : isPicked ? "bg-ink" : "";
           return (
             <button key={option} type="button" data-option onClick={() => onPick?.(option)} disabled={checked} aria-pressed={isPicked} dir={dirOf(text)}
               className={`flex w-full items-center gap-4 rounded-lg border-[1.5px] px-4 py-3 text-start transition-colors ${row}`}>
-              <span lang="en" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-base font-bold leading-none ${bubble}`}>
-                {isAnswer ? <CheckIcon className="h-4.5 w-4.5" strokeWidth={3} /> : isMiss ? <CrossIcon className="h-4.5 w-4.5" strokeWidth={3} /> : letters[place]}
+              <span lang="en" className={`relative isolate flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-base font-bold leading-none ${bubble}`}>
+                {fill && <span aria-hidden key={fill} className={`absolute -inset-0.5 -z-10 rounded-full ${fill} ${live ? "fill-in" : ""}`} />}
+                {isAnswer ? <CheckIcon className={`h-4.5 w-4.5 ${live ? "pen" : ""}`} strokeWidth={3} /> : isMiss ? <CrossIcon className={`h-4.5 w-4.5 ${live ? "pen" : ""}`} strokeWidth={3} /> : letters[place]}
               </span>
               <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
               {isAnswer && <span className="sr-only">({t.correct})</span>}
@@ -38,8 +41,8 @@ export default function QuizQuestion({ q, n, t, item, onPick, headingRef }: {
       </div>
       <div aria-live="polite">
         {checked && (
-          <div className="mt-5">
-            <p className={`font-bold ${right ? "text-good" : "text-bad"}`}>{right ? t.correct : picked === null ? t.notAnswered : t.wrong}</p>
+          <div className={`mt-6 ${live ? "arrive" : ""}`}>
+            <p className={`text-lg font-bold ${right ? "text-good" : "text-bad"}`}>{right ? t.correct : picked === null ? t.notAnswered : t.wrong}</p>
             {q.explanation && <p dir={dirOf(q.explanation)} className="mt-1 whitespace-pre-line">{q.explanation}</p>}
           </div>
         )}
@@ -74,7 +77,7 @@ function Report({ questionId, t }: { questionId: string; t: Dict }) {
           {reportReasons.map((r, i) => (
             <label key={r} className="cursor-pointer">
               <input type="radio" name="reason" value={r} required defaultChecked={i === 0} className="peer sr-only" />
-              <span className="flex min-h-10 items-center rounded-lg border-[1.5px] border-[#c3c8da] bg-white px-3.5 text-sm font-medium transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue">{t.reportReasons[r]}</span>
+              <span className="flex min-h-10 items-center rounded-lg border-[1.5px] border-line-2 bg-white px-3.5 text-sm font-medium transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue">{t.reportReasons[r]}</span>
             </label>
           ))}
         </div>
