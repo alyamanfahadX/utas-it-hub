@@ -6,6 +6,7 @@ import QuizStart from "@/components/QuizStart";
 import { countOf, type Dict, type Locale } from "@/lib/i18n";
 import { clock, finishRun, getSaved, isRight, makeRun, signOf, updateSaved, useSaved, type Run, type RunItem } from "@/lib/quizRun";
 import type { QuizQuestion as Q } from "@/lib/supabase";
+import { trackUsage } from "@/lib/usage";
 
 /** A quiz from start to result. The sitting itself lives in the browser's storage, so it survives a closed tab. */
 export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
@@ -27,6 +28,7 @@ export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
   if (questions.length === 0) return <p className="rounded-xl bg-wash p-8 text-soft">{t.noQuizzes}</p>;
 
   const begin = (next: Run) => {
+    if (next.scope === "quiz") trackUsage("quiz_start", quizId);
     updateSaved(quizId, (s) => ({ ...s, run: next }));
     setResult(null);
     setAttempt((n) => n + 1);
@@ -42,6 +44,7 @@ export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
   const finish = (timeUp: boolean) => {
     const last = getSaved(quizId).run;
     if (!last) return;
+    if (last.scope === "quiz") trackUsage("quiz_finish", quizId);
     setResult({ run: last, timeUp, ...finishRun(quizId, last, byId) });
     setPlaying(false);
     toTop();

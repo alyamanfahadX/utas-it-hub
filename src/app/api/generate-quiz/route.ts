@@ -3,7 +3,8 @@ import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/mes
 import { createClient } from "@supabase/supabase-js";
 import { extractImages, extractText, getDocumentProxy } from "unpdf";
 import { officeText } from "@/lib/officeText";
-import { extOf, fileUrl, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, type Resource } from "@/lib/supabase";
+import { extOf, fileUrl, type Resource } from "@/lib/supabase";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabaseEnv";
 
 // Generating a quiz from a long file can take a minute or two.
 export const maxDuration = 300;

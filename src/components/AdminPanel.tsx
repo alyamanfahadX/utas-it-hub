@@ -5,6 +5,7 @@ import { BadFileError, Field, ResourceFields, readFields, uploadFile, type Cours
 import QuizBuilder, { type EditableQuiz } from "@/components/QuizBuilder";
 import { FileBadge } from "@/components/FileBadge";
 import ManageFiles from "@/components/ManageFiles";
+import UsageStats from "@/components/UsageStats";
 import { fileUrl, supabase, type QuizQuestion, type ReportReason, type Resource } from "@/lib/supabase";
 import type { Dict, Locale } from "@/lib/i18n";
 
@@ -13,7 +14,7 @@ export default function AdminPanel({ t, lang, courses }: { t: Dict; lang: Locale
   const [isTeam, setIsTeam] = useState<boolean | null>(null);
   const [editing, setEditing] = useState<EditableQuiz | null>(null);
   const [quizVersion, setQuizVersion] = useState(0);
-  const [tab, setTab] = useState<"pending" | "upload" | "files" | "quizzes" | "builder">("pending");
+  const [tab, setTab] = useState<"pending" | "stats" | "upload" | "files" | "quizzes" | "builder">("pending");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -28,7 +29,7 @@ export default function AdminPanel({ t, lang, courses }: { t: Dict; lang: Locale
 
   if (session === undefined) return <p className="text-soft">{t.loading}</p>;
   if (!session) return <Login t={t} />;
-  const tabs = [["pending", t.tabPending], ["upload", t.upload], ["files", t.tabFiles], ["quizzes", t.tabQuizzes], ["builder", editing ? t.editQuiz : t.createQuiz]] as const;
+  const tabs = [["pending", t.tabPending], ["stats", t.tabStats], ["upload", t.upload], ["files", t.tabFiles], ["quizzes", t.tabQuizzes], ["builder", editing ? t.editQuiz : t.createQuiz]] as const;
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -47,6 +48,7 @@ export default function AdminPanel({ t, lang, courses }: { t: Dict; lang: Locale
           {/* Panels stay mounted so a half-written quiz survives a tab change. */}
           <div className="mt-8">
             <div role="tabpanel" id="panel-pending" aria-labelledby="tab-pending" hidden={tab !== "pending"}><PendingQueue t={t} userId={session.user.id} /></div>
+            <div role="tabpanel" id="panel-stats" aria-labelledby="tab-stats" hidden={tab !== "stats"}>{tab === "stats" && <UsageStats t={t} lang={lang} courses={courses} />}</div>
             <div role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" hidden={tab !== "upload"}><TeamUpload t={t} courses={courses} userId={session.user.id} /></div>
             <div role="tabpanel" id="panel-files" aria-labelledby="tab-files" hidden={tab !== "files"}>{tab === "files" && <ManageFiles t={t} lang={lang} courses={courses} />}</div>
             <div role="tabpanel" id="panel-quizzes" aria-labelledby="tab-quizzes" hidden={tab !== "quizzes"}>

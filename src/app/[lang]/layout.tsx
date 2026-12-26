@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
 import SiteHeader from "@/components/SiteHeader";
+import TrackUsage from "@/components/TrackUsage";
 import { majors, searchItems, tracksForYear, years } from "@/lib/catalog";
 import { getDict, isLocale, locales } from "@/lib/i18n";
 
@@ -55,6 +56,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
             </nav>
           </div>
         </footer>
+        <TrackUsage />
       </body>
     </html>
   );
