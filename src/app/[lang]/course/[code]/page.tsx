@@ -7,6 +7,7 @@ import CountBadge from "@/components/CountBadge";
 import CourseContent, { CourseContentSkeleton } from "@/components/CourseContent";
 import CourseLinks from "@/components/CourseLinks";
 import PageMotion from "@/components/PageMotion";
+import TrackUsage from "@/components/TrackUsage";
 import { courseHome, courses, getCourse, getTrack, levels, tracksForYear } from "@/lib/catalog";
 import { getContentCounts } from "@/lib/content";
 import { familyOf } from "@/lib/family";
@@ -35,6 +36,7 @@ export default async function CoursePage({ params }: PageProps<"/[lang]/course/[
 
   return (
     <PageMotion>
+      <TrackUsage event="course_open" item={course.code} />
       <div className="page relative z-1 py-6 sm:py-8">
         <Link href={courseHome(course, lang)} transitionTypes={closeCourse(course.code)} className="link-desk mb-4 inline-block py-1 text-sm">
           {t.year} {first.year}{tracksForYear(first.year).length > 1 && <>{t.listJoin}<bdi lang="en">{getTrack(first.track)!.en}</bdi></>}

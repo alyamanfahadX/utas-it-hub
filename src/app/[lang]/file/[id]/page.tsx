@@ -3,11 +3,13 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import DeskEnd from "@/components/DeskEnd";
+import DownloadLink from "@/components/DownloadLink";
 import { FileBadge } from "@/components/FileBadge";
 import FileRow from "@/components/FileRow";
 import { DownloadIcon } from "@/components/icons";
 import PageHead, { PageHeadSkeleton } from "@/components/PageHead";
 import PageMotion from "@/components/PageMotion";
+import TrackUsage from "@/components/TrackUsage";
 import { getCourse } from "@/lib/catalog";
 import { getCourseContent, type PublicFile } from "@/lib/content";
 import { formatDate, formatSize } from "@/lib/format";
@@ -30,10 +32,11 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   const url = fileUrl(f.file_path);
   const family = fileFamily(f.file_path);
   const download = (
-    <a href={`${url}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn bg-white text-ink hover:bg-haze"><DownloadIcon className="h-5 w-5" />{t.download}</a>
+    <DownloadLink id={f.id} href={`${url}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn bg-white text-ink hover:bg-haze"><DownloadIcon className="h-5 w-5" />{t.download}</DownloadLink>
   );
   return (
     <>
+      <TrackUsage event="file_open" item={f.id} />
       <PageHead back={{ href: `/${lang}/course/${f.course_code}`, label: <bdi lang="en">{course?.en ?? f.course_code}</bdi> }}
         title={<bdi>{f.title}</bdi>} action={family === "other" ? undefined : download}>
         {f.description && <p className="mb-1 text-white"><bdi>{f.description}</bdi></p>}

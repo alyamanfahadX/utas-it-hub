@@ -6,6 +6,14 @@ const tag = (lang: Locale) => (lang === "ar" ? "ar-u-nu-latn" : "en");
 export const formatDate = (iso: string, lang: Locale) =>
   new Intl.DateTimeFormat(tag(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Muscat" }).format(new Date(iso));
 
+/** Short form for charts: "14 ديسمبر", or a range when the two days differ. Takes plain dates (2026-12-14). */
+export function formatDays(first: string, last: string, lang: Locale) {
+  const f = new Intl.DateTimeFormat(tag(lang), { day: "numeric", month: "short", timeZone: "UTC" });
+  return first === last ? f.format(new Date(first)) : f.formatRange(new Date(first), new Date(last));
+}
+
+export const formatNumber = (n: number, lang: Locale) => new Intl.NumberFormat(tag(lang)).format(n);
+
 export function formatSize(bytes: number | null, lang: Locale) {
   if (!bytes) return null;
   const mb = bytes / 1024 / 1024;

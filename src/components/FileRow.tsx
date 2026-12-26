@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DownloadLink from "@/components/DownloadLink";
 import { FileBadge } from "@/components/FileBadge";
 import { DownloadIcon } from "@/components/icons";
 import type { PublicFile } from "@/lib/content";
@@ -16,9 +17,9 @@ export default function FileRow({ file: f, lang, t }: { file: PublicFile; lang: 
         {f.description && <p className="line-clamp-2 max-w-2xl"><bdi>{f.description}</bdi></p>}
         <p className="text-sm text-soft">{[formatDate(f.created_at, lang), formatSize(f.file_size, lang)].filter(Boolean).join(t.listJoin)}</p>
       </div>
-      <a href={`${fileUrl(f.file_path)}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn btn-line relative shrink-0 max-sm:w-11 max-sm:px-0">
+      <DownloadLink id={f.id} href={`${fileUrl(f.file_path)}?download=${encodeURIComponent(f.file_name ?? "")}`} className="btn btn-line relative shrink-0 max-sm:w-11 max-sm:px-0">
         <DownloadIcon className="h-5 w-5" /><span className="max-sm:sr-only">{t.download}</span>
-      </a>
+      </DownloadLink>
     </li>
   );
 }
