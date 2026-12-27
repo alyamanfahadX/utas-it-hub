@@ -25,6 +25,11 @@ export function Field({ label, children }: { label: string; children: React.Reac
   return <label className="block"><span className="mb-1.5 block font-medium">{label}</span>{children}</label>;
 }
 
+// Titles are trimmed before saving. Check the database minimum before uploading a file.
+export function TitleInput({ t, ...props }: { t: Dict } & Pick<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange">) {
+  return <input {...props} name="title" required pattern=".*\S.*\S.*" title={t.titleHint} maxLength={200} dir="auto" className="field" />;
+}
+
 /** The browser's own file input, stretched invisibly over a box we can word in the page's language. */
 function FileField({ t }: { t: Dict }) {
   const input = useRef<HTMLInputElement>(null);
@@ -76,7 +81,7 @@ export function ResourceFields({ t, courses, defaultCourse, defaultKind = kinds[
           ))}
         </div>
       </fieldset>
-      <Field label={t.title}><input name="title" required minLength={2} maxLength={200} dir="auto" className="field" /></Field>
+      <Field label={t.title}><TitleInput t={t} /></Field>
       <FileField t={t} />
       <Field label={t.description}><textarea name="description" maxLength={1000} rows={2} dir="auto" className="field" /></Field>
     </>
@@ -84,7 +89,7 @@ export function ResourceFields({ t, courses, defaultCourse, defaultKind = kinds[
 }
 
 export class BadFileError extends Error {}
-const isGoodFile = (file: File) => Boolean(acceptedTypes[extOf(file.name)]) && file.size <= MAX_FILE_BYTES;
+export const isGoodFile = (file: File) => file.size > 0 && file.size <= MAX_FILE_BYTES && Object.hasOwn(acceptedTypes, extOf(file.name));
 
 export function readFields(form: FormData) {
   const file = form.get("file") as File;
@@ -105,6 +110,9 @@ export function readFields(form: FormData) {
 
 export default function ContributeForm({ t, courses, lang }: { t: Dict; courses: CourseOption[]; lang: string }) {
   const params = useSearchParams();
+  const code = params.get("course")?.toUpperCase();
+  const course = courses.find((c) => c.code === code)?.code;
+  const kind = kinds.find((k) => k === params.get("kind"));
   const [state, setState] = useState<"idle" | "sending" | "done" | "error" | "badFile">("idle");
   const [sentCourse, setSentCourse] = useState("");
   // Next.js keeps a page you leave, only hidden. After a file is sent, coming back means sending another.
@@ -150,7 +158,7 @@ export default function ContributeForm({ t, courses, lang }: { t: Dict; courses:
   }
   return (
     <form onSubmit={onSubmit} className="space-y-7">
-      <ResourceFields t={t} courses={courses} defaultCourse={params.get("course") ?? undefined} defaultKind={kinds.find((k) => k === params.get("kind"))} />
+      <ResourceFields key={`${course}-${kind}`} t={t} courses={courses} defaultCourse={course} defaultKind={kind} />
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label={t.yourName}><input name="name" maxLength={100} autoComplete="name" dir="auto" className="field" /></Field>
         <Field label={t.yourEmail}><input name="email" type="email" maxLength={200} autoComplete="email" dir="ltr" className="field" /></Field>

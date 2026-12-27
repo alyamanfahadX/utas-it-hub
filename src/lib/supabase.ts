@@ -14,7 +14,6 @@ export type Resource = {
   file_size: number | null;
   status: "pending" | "approved" | "rejected";
   submitted_by_name: string | null;
-  submitted_by_email: string | null;
   mime_type: string | null;
   file_name: string | null;
   /** Place inside its course section, set by the team. Null until someone reorders the section. */
@@ -28,8 +27,6 @@ export type Quiz = {
   title: string;
   description: string | null;
   status: "pending" | "approved" | "rejected";
-  submitted_by_name: string | null;
-  submitted_by_email: string | null;
   created_at: string;
 };
 export type QuizQuestion = {

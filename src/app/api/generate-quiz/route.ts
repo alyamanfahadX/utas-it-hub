@@ -3,7 +3,7 @@ import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/mes
 import { createClient } from "@supabase/supabase-js";
 import { extractImages, extractText, getDocumentProxy } from "unpdf";
 import { officeText } from "@/lib/officeText";
-import { extOf, fileUrl, type Resource } from "@/lib/supabase";
+import { extOf, fileUrl } from "@/lib/supabase";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabaseEnv";
 
 // Generating a quiz from a long file can take a minute or two.
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     const fileName = String(body?.fileName ?? "").slice(0, 200) || tempPath;
     source = { courseCode: String(body?.course ?? "").slice(0, 20), title: fileName.replace(/\.[^.]+$/, ""), fileName, path: tempPath };
   } else if (body?.resourceId) {
-    const { data: resource } = await db.from("resources").select("*").eq("id", body.resourceId).single<Resource>();
+    const { data: resource } = await db.from("resources").select("course_code,title,file_name,file_path").eq("id", body.resourceId).single();
     if (!resource) return fail("not_found", 404);
     source = { courseCode: resource.course_code, title: resource.title, fileName: resource.file_name ?? resource.title, path: resource.file_path };
   } else {

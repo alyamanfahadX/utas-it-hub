@@ -77,7 +77,12 @@ function Sitting({ quizId, run, byId, lang, t, onFinish, onRestart, onLeave }: {
 
   const change = (fn: (r: Run) => Run) => updateSaved(quizId, (s) => (s.run ? { ...s, run: fn(s.run) } : s));
   const patch = (p: Partial<RunItem>) => change((r) => ({ ...r, items: r.items.map((v, i) => (i === r.index ? { ...v, ...p } : v)) }));
-  const go = (index: number) => { setAsking(null); setSheet(false); setTurn(index < run.index ? -1 : 1); change((r) => ({ ...r, index })); };
+  const go = (index: number) => {
+    setAsking(null);
+    setSheet(false);
+    setTurn(index < run.index ? -1 : 1);
+    change((r) => r.items[index] ? { ...r, index } : r);
+  };
   const submit = () => { if (blank > 0 && asking !== "submit") setAsking("submit"); else onFinish(false); };
   // Practice marks the answer at once; in an exam it can still be changed.
   const pick = (picked: number) => patch({ picked, checked: !exam });
@@ -176,7 +181,7 @@ function Sitting({ quizId, run, byId, lang, t, onFinish, onRestart, onLeave }: {
             : <button type="button" ref={next} disabled={!item.checked} onClick={forward} className="btn btn-solid min-w-40">{last ? t.finish : t.next}</button>}
           {exam && <button type="button" aria-pressed={item.flagged} onClick={() => patch({ flagged: !item.flagged })} className="btn text-soft hover:text-ink">{item.flagged ? t.unflag : t.flag}</button>}
         </div>
-        {asking && (
+        {(asking === "restart" || (asking === "submit" && blank > 0)) && (
           <div key={asking} role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="arrive mt-6 scroll-m-6 rounded-xl border-2 border-ink p-5">
             <p className="font-medium">{asking === "submit" ? t.blankLeft.replace("{count}", countOf(lang, "question", blank)) : t.restartWarning}</p>
             <div className="mt-3 flex flex-wrap gap-2">

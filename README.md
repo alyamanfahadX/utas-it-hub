@@ -22,11 +22,11 @@ npm run dev   # http://localhost:3000 → /ar
    insert into team_members (user_id, display_name)
    select id, 'الاسم' from auth.users where email = 'member@example.com';
    ```
-4. شغّل بعدها بالترتيب باقي ملفات `supabase/migrations/` (الصلاحيات، ثم الصيغ والاختبارات).
+4. شغّل باقي ملفات `supabase/migrations/` بترتيب التاريخ. ملف `20261227000000_private_contributor_email.sql` يحجب البريد عن القرّاء ويتيح للفريق الاطلاع عليه أثناء مراجعة المساهمة فقط.
 5. لوحة الفريق على `/ar/admin`.
 
 ## الصفحات
-- `/ar` الرئيسية، `/ar/track/<slug>` المسار، `/ar/course/<code>` المادة وملفاتها.
+- `/ar` الرئيسية، `/ar/year/<n>` السنة، `/ar/year/<n>/<slug>` المسار، `/ar/course/<code>` المادة وملفاتها.
 - `/ar/file/<id>` عرض الملف داخل الموقع (PDF، PowerPoint وWord وExcel عبر عارض Microsoft، الصور) مع زر تحميل.
 - `/ar/quiz/<id>` حل اختبار MCQ سؤال سؤال مع النتيجة والشرح.
 - `/ar/contribute` مساهمة الطلاب بملف (بدون تسجيل، تروح للمراجعة). الاختبارات ينشئها الفريق فقط من لوحة التحكم.

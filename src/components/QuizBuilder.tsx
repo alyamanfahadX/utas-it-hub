@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Field, uploadFile, type CourseOption } from "@/components/ContributeForm";
+import { Field, isGoodFile, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import type { Dict } from "@/lib/i18n";
 import { emptyQuestion, isComplete, parseQuestions, type DraftQuestion } from "@/lib/quizParse";
-import { extOf, MAX_FILE_BYTES, supabase, type Resource } from "@/lib/supabase";
+import { extOf, supabase, type Resource } from "@/lib/supabase";
 
 // Formats the AI can read when a file is uploaded straight from the device.
 const aiExts = ["pdf", "pptx", "docx", "xlsx", "txt", "png", "jpg", "jpeg", "webp"];
@@ -48,7 +48,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
     setAiState("idle");
     if (!file) { setLocalFile(null); return; }
     if (!aiExts.includes(extOf(file.name))) { setAiError(t.aiErrors.unsupported); setAiState("error"); return; }
-    if (file.size > MAX_FILE_BYTES) { setAiError(t.badFile); setAiState("error"); return; }
+    if (!isGoodFile(file)) { setAiError(t.badFile); setAiState("error"); return; }
     setLocalFile(file);
   }
 
@@ -149,12 +149,16 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <Field label={t.course}>
-        <select name="course" required value={course} onChange={(e) => setCourse(e.target.value)} className="field field-select">
+        <select name="course" required disabled={aiState === "working"} value={course} onChange={(e) => {
+          setCourse(e.target.value);
+          setFiles([]);
+          setAiFile("");
+        }} className="field field-select">
           <option value="" disabled>{t.chooseCourse}</option>
           {courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
         </select>
       </Field>
-      <Field label={t.quizTitle}><input name="title" required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" className="field" /></Field>
+      <Field label={t.quizTitle}><TitleInput t={t} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <Field label={t.description}><textarea name="description" maxLength={1000} rows={2} defaultValue={editing?.description ?? ""} dir="auto" className="field" /></Field>
 
       <section aria-labelledby="ai-title" className="space-y-4 rounded-md bg-wash p-5 sm:p-7">
@@ -199,7 +203,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
             </div>
           </div>
         )}
-        <button type="button" onClick={generate} disabled={(!aiFile && !localFile) || !course || aiState === "working"} className="btn btn-solid">
+        <button type="button" onClick={generate} disabled={(!aiFile && !localFile) || !course || aiState === "working" || state === "sending"} className="btn btn-solid">
           {aiState === "working" && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
           {aiState === "working" ? t.aiWorking : t.aiGenerate}
         </button>
@@ -242,7 +246,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
       {incomplete.length > 0 && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizIncomplete.replace("{list}", incomplete.map((i) => i + 1).join(t.listJoin))}</p>}
       {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizSaveFailed}</p>}
       {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
-      <button disabled={state === "sending"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>
+      <button disabled={state === "sending" || aiState === "working"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>
     </form>
   );
 }

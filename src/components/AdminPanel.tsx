@@ -11,24 +11,27 @@ import type { Dict, Locale } from "@/lib/i18n";
 
 export default function AdminPanel({ t, lang, courses }: { t: Dict; lang: Locale; courses: CourseOption[] }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [isTeam, setIsTeam] = useState<boolean | null>(null);
-  const [editing, setEditing] = useState<EditableQuiz | null>(null);
-  const [quizVersion, setQuizVersion] = useState(0);
-  const [tab, setTab] = useState<"pending" | "stats" | "upload" | "files" | "quizzes" | "builder">("pending");
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    supabase.rpc("is_team_member").then(({ data }) => setIsTeam(Boolean(data)));
-  }, [session]);
-
   if (session === undefined) return <p className="text-soft">{t.loading}</p>;
   if (!session) return <Login t={t} />;
+  return <Dashboard key={session.user.id} session={session} t={t} lang={lang} courses={courses} />;
+}
+
+function Dashboard({ session, t, lang, courses }: { session: Session; t: Dict; lang: Locale; courses: CourseOption[] }) {
+  const [isTeam, setIsTeam] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState<EditableQuiz | null>(null);
+  const [quizVersion, setQuizVersion] = useState(0);
+  const [tab, setTab] = useState<"pending" | "stats" | "upload" | "files" | "quizzes" | "builder">("pending");
+  useEffect(() => {
+    let active = true;
+    supabase.rpc("is_team_member").then(({ data }) => { if (active) setIsTeam(Boolean(data)); });
+    return () => { active = false; };
+  }, [session]);
   const tabs = [["pending", t.tabPending], ["stats", t.tabStats], ["upload", t.upload], ["files", t.tabFiles], ["quizzes", t.tabQuizzes], ["builder", editing ? t.editQuiz : t.createQuiz]] as const;
   return (
     <div>
@@ -90,31 +93,59 @@ function Login({ t }: { t: Dict }) {
   );
 }
 
+type PendingResource = Pick<Resource, "id" | "course_code" | "kind" | "title" | "file_path" | "submitted_by_name"> & { submitted_by_email: string | null };
+
+async function pendingResources() {
+  const result = await supabase.rpc("pending_resources");
+  // Keep the dashboard working during deployment until the contact privacy migration runs.
+  if (result.error?.code === "PGRST202") {
+    return supabase.from("resources").select("id,course_code,kind,title,file_path,submitted_by_name,submitted_by_email")
+      .eq("status", "pending").order("created_at");
+  }
+  return result;
+}
+
 function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
-  const [items, setItems] = useState<Resource[]>([]);
+  const [items, setItems] = useState<PendingResource[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const load = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
     let active = true;
-    supabase.from("resources").select("*").eq("status", "pending").order("created_at")
-      .then(({ data }) => { if (active) setItems((data ?? []) as Resource[]); });
+    pendingResources().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setFailed(true);
+      else setItems(data ?? []);
+    });
     return () => { active = false; };
   }, [version]);
 
-  async function review(r: Resource, status: "approved" | "rejected") {
-    await supabase.from("resources")
+  async function review(r: PendingResource, status: "approved" | "rejected") {
+    setBusy(true);
+    setFailed(false);
+    const { data, error } = await supabase.from("resources")
       .update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() })
-      .eq("id", r.id);
-    if (status === "rejected") await supabase.storage.from("resources").remove([r.file_path]);
+      .eq("id", r.id).eq("status", "pending").select("file_path").single();
+    if (error) setFailed(true);
+    else {
+      setItems((rows) => rows?.filter((row) => row.id !== r.id) ?? null);
+      if (status === "rejected") {
+        const removed = await supabase.storage.from("resources").remove([data.file_path]);
+        if (removed.error) setFailed(true);
+      }
+    }
+    setBusy(false);
     load();
   }
 
   return (
     <section>
-      <h2 className="text-xl">{t.pending}{items.length > 0 && ` (${items.length})`}</h2>
-      {items.length === 0 && <p className="mt-3 text-soft">{t.noPending}</p>}
-      <ul className={items.length ? "mt-4 divide-y divide-line border-y border-line" : ""}>
-        {items.map((r) => (
+      <h2 className="text-xl">{t.pending}{items && items.length > 0 && ` (${items.length})`}</h2>
+      {failed && <p role="alert" className="mt-3 text-bad">{t.error}</p>}
+      {!failed && !items?.length && <p className="mt-3 text-soft">{items ? t.noPending : t.loading}</p>}
+      <ul className={items?.length ? "mt-4 divide-y divide-line border-y border-line" : ""}>
+        {items?.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
             <div className="flex min-w-0 flex-1 basis-72 items-center gap-4">
               <FileBadge path={r.file_path} />
@@ -126,8 +157,8 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               <a href={fileUrl(r.file_path)} target="_blank" rel="noreferrer" className="btn btn-line btn-small">{t.view}</a>
-              <button onClick={() => review(r, "approved")} className="btn btn-small bg-good text-white hover:bg-good/85">{t.approve}</button>
-              <button onClick={() => review(r, "rejected")} className="btn btn-small bg-bad-wash text-bad hover:bg-bad hover:text-white">{t.reject}</button>
+              <button disabled={busy} onClick={() => review(r, "approved")} className="btn btn-small bg-good text-white hover:bg-good/85">{t.approve}</button>
+              <button disabled={busy} onClick={() => review(r, "rejected")} className="btn btn-small bg-bad-wash text-bad hover:bg-bad hover:text-white">{t.reject}</button>
             </div>
           </li>
         ))}
@@ -179,20 +210,28 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [localVersion, setLocalVersion] = useState(0);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     supabase.from("quizzes").select("id,course_code,title,description,created_at,quiz_questions(count)")
       .eq("status", "approved").order("created_at", { ascending: false })
-      .then(({ data }) => { if (active) setRows((data as QuizRow[] | null) ?? []); });
+      .then(({ data, error }) => {
+        if (!active) return;
+        setFailed(Boolean(error));
+        if (!error) setRows(data as QuizRow[]);
+      });
     return () => { active = false; };
   }, [version, localVersion]);
 
   async function edit(q: QuizRow) {
     setBusy(q.id);
-    const { data } = await supabase.from("quiz_questions").select("*").eq("quiz_id", q.id).order("position");
+    setFailed(false);
+    const { data, error, count } = await supabase.from("quiz_questions").select("*", { count: "exact" }).eq("quiz_id", q.id).order("position");
     setBusy(null);
-    const questions = ((data as QuizQuestion[] | null) ?? []).map((x) => {
+    // Saving replaces the question list, so never open a partial response for editing.
+    if (error || !data.length || data.length !== count) { setFailed(true); return; }
+    const questions = (data as QuizQuestion[]).map((x) => {
       const options = [...x.options];
       while (options.length < 4) options.push("");
       return { id: x.id, question: x.question, options, correct: x.correct_index, explanation: x.explanation ?? "" };
@@ -203,8 +242,9 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
   async function remove(q: QuizRow) {
     if (!window.confirm(t.confirmDeleteQuiz.replace("{title}", q.title))) return;
     setBusy(q.id);
-    await supabase.from("quizzes").delete().eq("id", q.id);
+    const { error } = await supabase.from("quizzes").delete().eq("id", q.id).select("id").single();
     setBusy(null);
+    if (error) { setFailed(true); return; }
     setLocalVersion((v) => v + 1);
   }
 
@@ -220,7 +260,8 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
         <h2 className="text-xl">{t.manageQuizzes}</h2>
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t.filterQuizzes} aria-label={t.filterQuizzes} dir="auto" className="field sm:w-72" />
       </div>
-      {rows === null ? <p className="mt-4 text-soft">{t.loading}</p> : shown.length === 0 ? (
+      {failed && <p role="alert" className="mt-4 text-bad">{t.error}</p>}
+      {rows === null ? !failed && <p className="mt-4 text-soft">{t.loading}</p> : shown.length === 0 ? (
         <p className="mt-4 text-soft">{t.noQuizzes}</p>
       ) : (
         <ul className="mt-4 divide-y divide-line border-y border-line">

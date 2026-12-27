@@ -76,7 +76,13 @@ const read = (quizId: string) => {
   try { return localStorage.getItem(PREFIX + quizId) ?? memory.get(quizId) ?? ""; } catch { return memory.get(quizId) ?? ""; }
 };
 function parse(raw: string): Saved {
-  try { return { tries: 0, mistakes: [], ...JSON.parse(raw || "{}") }; } catch { return { tries: 0, mistakes: [] }; }
+  try {
+    const saved: Saved = { tries: 0, mistakes: [], ...JSON.parse(raw || "{}") };
+    // Older attempts could save index -1 after the last blank was answered.
+    if (saved.run && !saved.run.items?.length) delete saved.run;
+    if (saved.run && !saved.run.items[saved.run.index]) saved.run.index = 0;
+    return saved;
+  } catch { return { tries: 0, mistakes: [] }; }
 }
 export const getSaved = (quizId: string) => parse(read(quizId));
 export function updateSaved(quizId: string, change: (saved: Saved) => Saved) {

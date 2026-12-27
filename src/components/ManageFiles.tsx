@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Field, uploadFile, type CourseOption } from "@/components/ContributeForm";
+import { Field, isGoodFile, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import { FileBadge } from "@/components/FileBadge";
 import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
 import { formatDate, formatSize, uploadedBy } from "@/lib/format";
 import type { Dict, Locale } from "@/lib/i18n";
-import { acceptAttr, acceptedTypes, extOf, fileUrl, kinds, MAX_FILE_BYTES, supabase, type Resource, type ResourceKind } from "@/lib/supabase";
+import { acceptAttr, acceptedTypes, extOf, fileUrl, kinds, supabase, type Resource, type ResourceKind } from "@/lib/supabase";
 
 type Section = { code: string; label: string; kind: ResourceKind; files: Resource[] };
 
@@ -21,7 +21,7 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
 
   useEffect(() => {
     let active = true;
-    supabase.from("resources").select("*").eq("status", "approved")
+    supabase.from("resources").select("id,course_code,kind,title,description,file_path,file_size,file_name,mime_type,status,submitted_by_name,created_at,position").eq("status", "approved")
       .order("course_code").order("position", { ascending: true, nullsFirst: true }).order("created_at", { ascending: false })
       .then(({ data }) => { if (active) setRows((data ?? []) as Resource[]); });
     return () => { active = false; };
@@ -58,7 +58,7 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
     if (!window.confirm(t.confirmDeleteFile.replace("{title}", r.title))) return;
     setBusy(r.id);
     setNotice(null);
-    const { error } = await supabase.from("resources").delete().eq("id", r.id);
+    const { error } = await supabase.from("resources").delete().eq("id", r.id).eq("file_path", r.file_path).select("id").single();
     if (error) setNotice({ ok: false, text: t.error });
     else {
       await supabase.storage.from("resources").remove([r.file_path]);
@@ -138,8 +138,7 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
     const course_code = String(f.get("course"));
     const kind = String(f.get("kind")) as ResourceKind;
     const upload = f.get("file") as File | null;
-    const replacing = Boolean(upload && upload.size > 0);
-    if (replacing && (!acceptedTypes[extOf(upload!.name)] || upload!.size > MAX_FILE_BYTES)) { setState("badFile"); return; }
+    if (upload?.name && !isGoodFile(upload)) { setState("badFile"); return; }
     setState("sending");
     try {
       const patch: Partial<Resource> = {
@@ -150,13 +149,13 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
       };
       // A file moved to another section goes to the top of it, like a new upload.
       if (course_code !== file.course_code || kind !== file.kind) patch.position = null;
-      if (replacing) {
-        patch.file_path = await uploadFile(`files/${course_code}`, upload!);
-        patch.file_size = upload!.size;
-        patch.mime_type = acceptedTypes[extOf(upload!.name)];
-        patch.file_name = upload!.name.slice(0, 200);
+      if (upload?.name) {
+        patch.file_path = await uploadFile(`files/${course_code}`, upload);
+        patch.file_size = upload.size;
+        patch.mime_type = acceptedTypes[extOf(upload.name)];
+        patch.file_name = upload.name.slice(0, 200);
       }
-      const { error } = await supabase.from("resources").update(patch).eq("id", file.id);
+      const { error } = await supabase.from("resources").update(patch).eq("id", file.id).eq("file_path", file.file_path).select("id").single();
       if (error) {
         if (patch.file_path) await supabase.storage.from("resources").remove([patch.file_path]);
         throw error;
@@ -182,7 +181,7 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
           </select>
         </Field>
       </div>
-      <Field label={t.title}><input name="title" required minLength={2} maxLength={200} defaultValue={file.title} dir="auto" className="field" /></Field>
+      <Field label={t.title}><TitleInput t={t} defaultValue={file.title} /></Field>
       <Field label={t.description}><textarea name="description" maxLength={1000} rows={2} defaultValue={file.description ?? ""} dir="auto" className="field" /></Field>
       <Field label={t.uploaderName}><input name="name" maxLength={100} defaultValue={file.submitted_by_name ?? ""} dir="auto" className="field" /></Field>
       <Field label={t.replaceFile}>

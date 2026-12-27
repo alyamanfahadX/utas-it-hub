@@ -12,10 +12,11 @@ export function QuizStatus({ quizId, t }: { quizId: string; t: Dict }) {
 /** The answer sheet at a glance: a bubble per question, filled in as far as the student's best score goes. */
 export function QuizBubbles({ quizId, total }: { quizId: string; total: number }) {
   const { best } = useSaved(quizId);
-  const filled = best ? Math.round((best.score / best.total) * total) : 0;
+  const bubbles = Math.min(total, 60);
+  const filled = best ? Math.round((best.score / best.total) * bubbles) : 0;
   return (
     <span aria-hidden className="mt-4 flex flex-wrap gap-1.5">
-      {Array.from({ length: Math.min(total, 60) }, (_, i) => <span key={i} className={`h-3.5 w-3.5 rounded-full border-[1.5px] ${i < filled ? "border-good bg-good" : "border-edge bg-white"}`} />)}
+      {Array.from({ length: bubbles }, (_, i) => <span key={i} className={`h-3.5 w-3.5 rounded-full border-[1.5px] ${i < filled ? "border-good bg-good" : "border-edge bg-white"}`} />)}
     </span>
   );
 }

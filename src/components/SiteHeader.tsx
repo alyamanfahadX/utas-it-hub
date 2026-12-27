@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState, ViewTransition } from "react";
 import CourseSearch, { type SearchItem } from "@/components/CourseSearch";
 import { CrossIcon, MenuIcon, SearchIcon } from "@/components/icons";
@@ -14,9 +14,13 @@ type Props = { lang: Locale; t: Dict; years: number[]; items: SearchItem[] };
 // The path is only known at request time on some routes, so each reader sits in its own Suspense.
 function LangLink({ lang, t, path, className }: { lang: Locale; t: Dict; path: string; className: string }) {
   const other = lang === "ar" ? "en" : "ar";
-  return <Link href={path.replace(/^\/(ar|en)(?=\/|$)/, `/${other}`)} hrefLang={other} lang={other} className={className}>{t.switchLang}</Link>;
+  return <Link href={path.replace(/^\/(ar|en)(?=[/?]|$)/, `/${other}`)} hrefLang={other} lang={other} className={className}>{t.switchLang}</Link>;
 }
-function LangLive(p: Omit<Parameters<typeof LangLink>[0], "path">) { return <LangLink {...p} path={usePathname() ?? `/${p.lang}`} />; }
+function LangLive(p: Omit<Parameters<typeof LangLink>[0], "path">) {
+  const path = usePathname() ?? `/${p.lang}`;
+  const query = useSearchParams().toString();
+  return <LangLink {...p} path={query ? `${path}?${query}` : path} />;
+}
 function LangSwitch(p: Omit<Parameters<typeof LangLink>[0], "path">) {
   return <Suspense fallback={<LangLink {...p} path={`/${p.lang}`} />}><LangLive {...p} /></Suspense>;
 }
