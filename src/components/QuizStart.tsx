@@ -6,8 +6,10 @@ import { countOf, type Dict, type Locale } from "@/lib/i18n";
 import { minutesFor, type Mode, type Saved } from "@/lib/quizRun";
 
 /** Before a quiz: pick up an unfinished attempt, or choose how to do a new one. */
-export default function QuizStart({ total, lang, t, saved, mistakes, onStart, onResume, onRestart, onMistakes }: {
+export default function QuizStart({ total, lang, t, saved, mistakes, request, onStart, onResume, onRestart, onMistakes }: {
   total: number; lang: Locale; t: Dict; saved: Saved; mistakes: number;
+  /** Practice needs the answers from the start, so it waits for them. */
+  request: "idle" | "loading" | "failed";
   onStart: (mode: Mode, count: number) => void; onResume: () => void; onRestart: () => void; onMistakes: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("practice");
@@ -15,6 +17,7 @@ export default function QuizStart({ total, lang, t, saved, mistakes, onStart, on
   const id = useId(); // another quiz can still be in the document, hidden, so the names of the groups have to differ
   const counts = [...[5, 10, 20, 30].filter((n) => n < total), total];
   const { run, best } = saved;
+  const waiting = request === "loading";
   const modes = [["practice", t.practice, t.practiceText, BubbleIcon], ["exam", t.exam, t.examText, ClockIcon]] as const;
 
   return (
@@ -27,8 +30,8 @@ export default function QuizStart({ total, lang, t, saved, mistakes, onStart, on
               <p className="text-haze">{run.scope === "mistakes" ? t.reviewMistakes : run.mode === "exam" ? t.exam : t.practice}{lang === "ar" ? "، " : ". "}{t.resumeAt.replace("{n}", String(run.index + 1)).replace("{total}", String(run.items.length))}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={onResume} className="btn min-w-32 bg-white text-ink hover:bg-haze">{t.resume}</button>
-              <button type="button" onClick={onRestart} className="btn btn-desk">{t.restart}</button>
+              <button type="button" disabled={waiting} onClick={onResume} className="btn min-w-32 bg-white text-ink hover:bg-haze">{t.resume}</button>
+              <button type="button" disabled={waiting} onClick={onRestart} className="btn btn-desk">{t.restart}</button>
             </div>
           </section>
         )}
@@ -64,9 +67,10 @@ export default function QuizStart({ total, lang, t, saved, mistakes, onStart, on
           </fieldset>
         )}
         <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <button type="button" onClick={() => onStart(mode, count)} className="btn btn-solid min-h-14 px-9 text-lg max-sm:w-full">{mode === "exam" ? t.startExam : t.startPractice}</button>
+          <button type="button" disabled={waiting} onClick={() => onStart(mode, count)} className={`btn btn-solid min-h-14 px-9 text-lg max-sm:w-full ${waiting ? "working disabled:opacity-100" : ""}`}>{waiting ? t.loading : mode === "exam" ? t.startExam : t.startPractice}</button>
           <p className="text-soft">{countOf(lang, "question", count)}{mode === "exam" && <>{t.listJoin}{countOf(lang, "minute", minutesFor(count))}</>}</p>
         </div>
+        {request === "failed" && <p role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="mt-5 scroll-m-6 rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.practiceFailed}</p>}
       </div>
       {(best || mistakes > 0) && (
         <aside aria-labelledby="mine" className="border-t-2 border-ink pt-5">
@@ -80,7 +84,7 @@ export default function QuizStart({ total, lang, t, saved, mistakes, onStart, on
           {mistakes > 0 && (
             <div className="mt-7 border-t border-line pt-5">
               <p className="text-soft">{t.mistakesText}</p>
-              <button type="button" onClick={onMistakes} className="btn btn-line mt-4">{t.reviewMistakes} ({mistakes})</button>
+              <button type="button" disabled={waiting} onClick={onMistakes} className="btn btn-line mt-4">{t.reviewMistakes} ({mistakes})</button>
             </div>
           )}
         </aside>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense, ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import CourseSearch from "@/components/CourseSearch";
+import { CountsFailed } from "@/components/LoadFailed";
 import PageMotion from "@/components/PageMotion";
 import PlanMap, { type PlanStage } from "@/components/PlanMap";
 import RecentContent, { RecentSkeleton } from "@/components/RecentContent";
@@ -53,6 +54,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </ul>
       </nav>
 
+      <Suspense fallback={null}><CountsFailed counts={counts} t={t} /></Suspense>
       <div className="mt-20 sm:mt-28"><PlanMap lang={lang} t={t} stages={stages} counts={counts} /></div>
 
       <div className="sheet mt-16 xl:mt-0">

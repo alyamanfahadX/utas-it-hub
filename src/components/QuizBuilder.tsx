@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Field, isGoodFile, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
+import { Field, isGoodFile, newPath, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import type { Dict } from "@/lib/i18n";
 import { emptyQuestion, isComplete, parseQuestions, type DraftQuestion } from "@/lib/quizParse";
 import { extOf, supabase, type Resource } from "@/lib/supabase";
@@ -22,7 +22,8 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
   const [paste, setPaste] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [newId, setNewId] = useState(() => crypto.randomUUID());
-  const [incomplete, setIncomplete] = useState<number[]>([]);
+  const [checking, setChecking] = useState(false); // after a save was held back, list what is still missing until it is all there
+  const missing = questions.flatMap((q, i) => (isComplete(q) ? [] : [i]));
   const [course, setCourse] = useState(editing?.course_code ?? defaultCourse ?? "");
   const [title, setTitle] = useState(editing?.title ?? "");
   const [files, setFiles] = useState<Pick<Resource, "id" | "title" | "kind" | "status">[]>([]);
@@ -62,7 +63,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
       if (localFile) {
         // Large files can't go through the API route (Vercel caps request bodies at 4.5 MB),
         // so the file goes to a temporary storage folder that the API reads and then deletes.
-        const uploadPath = await uploadFile("ai-temp", localFile).catch(() => { throw new Error("upload_failed"); });
+        const uploadPath = await uploadFile(newPath("ai-temp", localFile.name), localFile).catch(() => { throw new Error("upload_failed"); });
         from = { uploadPath, fileName: localFile.name, course };
       }
       const res = await fetch("/api/generate-quiz", {
@@ -106,8 +107,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
     e.preventDefault();
     const formEl = e.currentTarget;
     const f = new FormData(formEl);
-    const missing = questions.flatMap((q, i) => (isComplete(q) ? [] : [i]));
-    setIncomplete(missing);
+    setChecking(missing.length > 0);
     if (missing.length > 0) {
       setState("idle");
       document.getElementById(`draft-${missing[0]}`)?.scrollIntoView({ block: "center" });
@@ -243,7 +243,7 @@ export default function QuizBuilder({ t, courses, defaultCourse, editing, onSave
       ))}
       <button type="button" onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])} className="btn btn-line w-full">{t.addQuestion}</button>
 
-      {incomplete.length > 0 && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizIncomplete.replace("{list}", incomplete.map((i) => i + 1).join(t.listJoin))}</p>}
+      {checking && missing.length > 0 && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizIncomplete.replace("{list}", missing.map((i) => i + 1).join(t.listJoin))}</p>}
       {state === "error" && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{t.quizSaveFailed}</p>}
       {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{editing ? t.quizSaved : t.quizPublished}</p>}
       <button disabled={state === "sending" || aiState === "working"} className="btn btn-solid min-h-13 w-full text-lg">{state === "sending" ? t.sending : editing ? t.saveChanges : t.createQuiz}</button>

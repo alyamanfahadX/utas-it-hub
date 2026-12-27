@@ -1,6 +1,7 @@
 import Link from "next/link";
 import FileRow from "@/components/FileRow";
 import { PlusIcon } from "@/components/icons";
+import LoadFailed from "@/components/LoadFailed";
 import { QuizBubbles, QuizLink, QuizStatus } from "@/components/QuizStatus";
 import { getCourseContent } from "@/lib/content";
 import { countOf, type Dict, type Locale } from "@/lib/i18n";
@@ -14,7 +15,9 @@ export function CourseContentSkeleton() {
 
 /** Everything published for one course. Kinds with nothing in them become places to add the first one. */
 export default async function CourseContent({ code, lang, t }: { code: string; lang: Locale; t: Dict }) {
-  const { files, quizzes } = await getCourseContent(code);
+  const content = await getCourseContent(code);
+  if (!content) return <LoadFailed t={t} />;
+  const { files, quizzes } = content;
   const groups = kinds.map((kind) => ({ kind, list: files.filter((f) => f.kind === kind) }));
   const missing = groups.filter((g) => g.list.length === 0).map((g) => g.kind);
 
@@ -33,19 +36,16 @@ export default async function CourseContent({ code, lang, t }: { code: string; l
       {quizzes.length > 0 && (
         <Section id="quizzes" title={t.quizzes}>
           <ul className={`grid gap-4 ${quizzes.length > 1 ? "xl:grid-cols-2" : ""}`}>
-            {quizzes.map((q) => {
-              const total = q.quiz_questions[0]?.count ?? 0;
-              return (
-                <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6 rounded-xl bg-wash p-5 sm:px-8 sm:py-7">
-                  <div className="min-w-0 flex-[1_1_16rem]">
-                    <h3 className="text-lg leading-snug [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></h3>
-                    <p className="mt-1 flex flex-wrap gap-x-4 text-soft"><span>{countOf(lang, "question", total)}</span><QuizStatus quizId={q.id} t={t} /></p>
-                    <QuizBubbles quizId={q.id} total={total} />
-                  </div>
-                  <QuizLink quizId={q.id} href={`/${lang}/quiz/${q.id}`} t={t} />
-                </li>
-              );
-            })}
+            {quizzes.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6 rounded-xl bg-wash p-5 sm:px-8 sm:py-7">
+                <div className="min-w-0 flex-[1_1_16rem]">
+                  <h3 className="text-lg leading-snug [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></h3>
+                  <p className="mt-1 flex flex-wrap gap-x-4 text-soft"><span>{countOf(lang, "question", q.total)}</span><QuizStatus quizId={q.id} t={t} /></p>
+                  <QuizBubbles quizId={q.id} total={q.total} />
+                </div>
+                <QuizLink quizId={q.id} sign={q.sign} href={`/${lang}/quiz/${q.id}`} t={t} />
+              </li>
+            ))}
           </ul>
         </Section>
       )}

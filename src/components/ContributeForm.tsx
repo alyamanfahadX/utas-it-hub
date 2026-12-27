@@ -5,19 +5,30 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import DoneBook from "@/components/DoneBook";
 import { FileBadge } from "@/components/FileBadge";
 import { UploadIcon } from "@/components/icons";
-import { acceptAttr, acceptedTypes, extOf, kinds, MAX_FILE_BYTES, supabase, type ResourceKind } from "@/lib/supabase";
+import { acceptAttr, acceptedTypes, bucketOf, extOf, kinds, MAX_FILE_BYTES, supabase, type ResourceKind } from "@/lib/supabase";
 import type { Dict } from "@/lib/i18n";
 
 export type CourseOption = { code: string; label: string };
 
-export async function uploadFile(folder: string, file: File) {
-  const ext = extOf(file.name);
-  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+export const newPath = (folder: string, name: string) => `${folder}/${crypto.randomUUID()}.${extOf(name)}`;
+
+export async function uploadFile(path: string, file: File) {
   const { error } = await supabase.storage
-    .from("resources")
-    .upload(path, file, { contentType: acceptedTypes[ext] });
+    .from(bucketOf(path))
+    .upload(path, file, { contentType: acceptedTypes[extOf(file.name)] });
   if (error) throw error;
   return path;
+}
+
+/**
+ * After saving a row for an uploaded file gave an error: true when it was saved all the same. A browser may send a request
+ * twice when a connection drops, and then the second one is refused. If the database clearly refused the row, the file is taken back.
+ */
+export async function savedAnyway(path: string, status: number) {
+  const { data, error } = await supabase.from("resources").select("id").eq("file_path", path);
+  if (data?.length) return true;
+  if (!error && status >= 400 && status < 500) await supabase.storage.from(bucketOf(path)).remove([path]);
+  return false;
 }
 
 /** Label, control and an optional note, stacked. */
@@ -113,7 +124,7 @@ export default function ContributeForm({ t, courses, lang }: { t: Dict; courses:
   const code = params.get("course")?.toUpperCase();
   const course = courses.find((c) => c.code === code)?.code;
   const kind = kinds.find((k) => k === params.get("kind"));
-  const [state, setState] = useState<"idle" | "sending" | "done" | "error" | "badFile">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "done" | "error" | "badFile" | "queueFull">("idle");
   const [sentCourse, setSentCourse] = useState("");
   // Next.js keeps a page you leave, only hidden. After a file is sent, coming back means sending another.
   useLayoutEffect(() => () => setState((s) => (s === "done" ? "idle" : s)), []);
@@ -124,15 +135,15 @@ export default function ContributeForm({ t, courses, lang }: { t: Dict; courses:
     setState("sending");
     try {
       const { file, row } = readFields(form);
-      const file_path = await uploadFile("incoming", file);
-      const { error } = await supabase.from("resources").insert({
-        ...row,
-        file_path,
-        status: "pending",
-        submitted_by_name: String(form.get("name") ?? "").trim() || null,
-        submitted_by_email: String(form.get("email") ?? "").trim() || null,
+      // The file is announced first, and the answer is the one place it may be uploaded to.
+      const { data: path, error } = await supabase.rpc("submit_resource", {
+        p_course: row.course_code, p_kind: row.kind, p_title: row.title, p_description: row.description, p_ext: extOf(file.name),
+        p_file_name: row.file_name, p_file_size: row.file_size, p_mime: row.mime_type,
+        p_name: String(form.get("name") ?? "").trim() || null, p_email: String(form.get("email") ?? "").trim() || null,
       });
+      if (error?.code === "54000") { setState("queueFull"); return; }
       if (error) throw error;
+      await uploadFile(path, file);
       setSentCourse(row.course_code);
       setState("done");
     } catch (err) {
@@ -163,7 +174,7 @@ export default function ContributeForm({ t, courses, lang }: { t: Dict; courses:
         <Field label={t.yourName}><input name="name" maxLength={100} autoComplete="name" dir="auto" className="field" /></Field>
         <Field label={t.yourEmail}><input name="email" type="email" maxLength={200} autoComplete="email" dir="ltr" className="field" /></Field>
       </div>
-      {(state === "error" || state === "badFile") && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{state === "badFile" ? t.badFile : t.error}</p>}
+      {(state === "error" || state === "badFile" || state === "queueFull") && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{state === "error" ? t.error : t[state]}</p>}
       <button disabled={state === "sending"} className={`btn btn-solid min-h-14 w-full text-lg sm:w-auto sm:min-w-60 ${state === "sending" ? "working disabled:opacity-100" : ""}`}>{state === "sending" ? t.sending : t.submit}</button>
     </form>
   );

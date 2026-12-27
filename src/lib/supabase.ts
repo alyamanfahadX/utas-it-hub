@@ -29,14 +29,17 @@ export type Quiz = {
   status: "pending" | "approved" | "rejected";
   created_at: string;
 };
+/** What quiz_answers() gives back: a question together with its answer. */
+export type AnsweredQuestion = { id: string; position: number; question: string; options: string[]; correct_index: number; explanation: string | null };
+/** A question as the page gets it. The answer is filled in once it is due (src/lib/quizAnswers.ts). */
 export type QuizQuestion = {
   id: string;
-  quiz_id: string;
-  position: number;
   question: string;
   options: string[];
-  correct_index: number;
-  explanation: string | null;
+  /** The options refer to each other ("all of the above"), so they keep the written order. */
+  fixed_order: boolean;
+  correct_index?: number;
+  explanation?: string | null;
 };
 
 export const reportReasons = ["wrong_answer", "unclear", "typo", "other"] as const;
@@ -73,6 +76,9 @@ export function fileFamily(pathOrName: string): FileFamily {
 }
 export const officeViewer = (url: string) =>
   `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
+
+/** Files waiting for review, and those the quiz writer reads once, are private. Published files are public. */
+export const bucketOf = (path: string) => (/^(inbox|ai-temp)\//.test(path) ? "submissions" : "resources");
 
 export const fileUrl = (path: string) =>
   supabase.storage.from("resources").getPublicUrl(path).data.publicUrl;

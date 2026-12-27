@@ -45,7 +45,7 @@ const shape = { width: 1360, gapX: 28, col: (1360 - 7 * 28) / 8, row: 108, gapY:
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const at = (ms: number) => ({ "--at": `${ms}ms` }) as CSSProperties;
 
-export default function PlanMap({ lang, t, stages, counts }: { lang: Locale; t: Dict; stages: PlanStage[]; counts: Promise<ContentCounts> }) {
+export default function PlanMap({ lang, t, stages, counts }: { lang: Locale; t: Dict; stages: PlanStage[]; counts: Promise<ContentCounts | null> }) {
   const saved = parse(useSyncExternalStore(subscribe, read, () => ""));
   const key = stages.map((s) => s.majors.find((m) => m.slug === saved[s.years[0].n])?.slug ?? s.majors[0].slug).join();
   const years = useMemo(() => {

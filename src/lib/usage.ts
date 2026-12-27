@@ -3,6 +3,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabaseEnv";
 /*
  * Anonymous usage counts for the team's Statistics tab (supabase/migrations/20261226000000_usage_stats.sql).
  * The browser keeps a random id and what it already counted today, so each number goes up once per device per day.
+ * The database checks that too (20261228000000_answers_submissions_usage.sql); keeping it here saves the request.
  * Calls go straight to the database without the Supabase client, which most pages do not load.
  */
 export type UsageEvent = "course_open" | "file_open" | "file_download" | "quiz_start" | "quiz_finish";
@@ -54,5 +55,5 @@ export function trackVisit() {
 export function trackUsage(event: UsageEvent, item: string) {
   if (!counts()) return;
   trackVisit(); // a tab left open since yesterday is a new visit today
-  void send(`${event}:${item}`, "track_usage", { p_event: event, p_item: item });
+  void send(`${event}:${item}`, "track_usage", { p_event: event, p_item: item, p_visitor: load().visitor });
 }

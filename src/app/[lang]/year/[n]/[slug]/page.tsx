@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import DeskEnd from "@/components/DeskEnd";
+import { CountsFailed } from "@/components/LoadFailed";
 import PageMotion from "@/components/PageMotion";
 import SemesterTiles from "@/components/SemesterTiles";
 import YearHead from "@/components/YearHead";
@@ -28,6 +30,7 @@ export default async function YearMajorPage({ params }: PageProps<"/[lang]/year/
   const t = getDict(lang);
   const semesters = coursesBySemester(year, slug);
   const count = semesters.reduce((a, [, l]) => a + l.length, 0);
+  const counts = getContentCounts();
   return (
     <PageMotion>
       <YearHead n={year} title={<bdi lang="en">{major.en}</bdi>}
@@ -47,7 +50,8 @@ export default async function YearMajorPage({ params }: PageProps<"/[lang]/year/
           </ul>
         </nav>
       )}
-      <div className="page pt-10"><SemesterTiles lang={lang} t={t} semesters={semesters} counts={getContentCounts()} /></div>
+      <Suspense fallback={null}><CountsFailed counts={counts} t={t} /></Suspense>
+      <div className="page pt-10"><SemesterTiles lang={lang} t={t} semesters={semesters} counts={counts} /></div>
       <DeskEnd />
     </PageMotion>
   );

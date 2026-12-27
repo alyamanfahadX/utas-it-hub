@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import CountBadge, { CourseSwatch, Swatch } from "@/components/CountBadge";
 import CourseSpine from "@/components/CourseSpine";
 import DeskEnd from "@/components/DeskEnd";
+import { CountsFailed } from "@/components/LoadFailed";
 import PageMotion from "@/components/PageMotion";
 import SemesterTiles from "@/components/SemesterTiles";
 import YearHead from "@/components/YearHead";
@@ -34,6 +35,7 @@ export default async function YearPage({ params }: PageProps<"/[lang]/year/[n]">
         <p lang="en" className="text-lg text-haze"><bdi>{levels[year]}</bdi></p>
         {majors.length === 1 && <p className="mt-1 text-mist">{lang === "ar" ? majors[0].descAr : majors[0].descEn}</p>}
       </YearHead>
+      <Suspense fallback={null}><CountsFailed counts={counts} t={t} /></Suspense>
       {majors.length === 1 ? (
         <div className="page pt-12"><SemesterTiles lang={lang} t={t} semesters={coursesBySemester(year, majors[0].slug)} counts={counts} /></div>
       ) : (

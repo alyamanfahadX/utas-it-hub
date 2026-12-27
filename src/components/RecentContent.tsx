@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileBadge, QuizBadge } from "@/components/FileBadge";
+import LoadFailed from "@/components/LoadFailed";
 import { getCourse } from "@/lib/catalog";
 import { getRecent } from "@/lib/content";
 import { familyOf } from "@/lib/family";
@@ -9,6 +10,7 @@ import { countOf, type Dict, type Locale } from "@/lib/i18n";
 /** Newest published files and quizzes, in one list. */
 export default async function RecentContent({ lang, t }: { lang: Locale; t: Dict }) {
   const items = await getRecent(6);
+  if (!items) return <LoadFailed t={t} />;
   if (items.length === 0) return <p className="text-soft">{t.recentEmpty}</p>;
   return (
     <ul className="border-t border-line">
@@ -22,7 +24,7 @@ export default async function RecentContent({ lang, t }: { lang: Locale; t: Dict
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 font-medium leading-normal [overflow-wrap:anywhere] group-hover:text-blue sm:text-lg"><bdi>{entry.title}</bdi></span>
                 <span className="block text-sm text-soft">
-                  {file ? t.kindLabels[file.kind] : countOf(lang, "question", quiz!.quiz_questions[0]?.count ?? 0)}
+                  {file ? t.kindLabels[file.kind] : countOf(lang, "question", quiz!.total)}
                   {" "}{t.inCourse} <bdi lang="en" className="font-medium text-deep">{course?.en ?? entry.course_code}</bdi>
                 </span>
               </span>

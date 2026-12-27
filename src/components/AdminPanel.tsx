@@ -1,12 +1,13 @@
 "use client";
 import type { Session } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
-import { BadFileError, Field, ResourceFields, readFields, uploadFile, type CourseOption } from "@/components/ContributeForm";
+import { useEffect, useState } from "react";
+import { BadFileError, Field, newPath, ResourceFields, readFields, savedAnyway, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import QuizBuilder, { type EditableQuiz } from "@/components/QuizBuilder";
 import { FileBadge } from "@/components/FileBadge";
+import LoadFailed from "@/components/LoadFailed";
 import ManageFiles from "@/components/ManageFiles";
 import UsageStats from "@/components/UsageStats";
-import { fileUrl, supabase, type QuizQuestion, type ReportReason, type Resource } from "@/lib/supabase";
+import { bucketOf, fileUrl, supabase, type AnsweredQuestion, type ReportReason, type Resource } from "@/lib/supabase";
 import type { Dict, Locale } from "@/lib/i18n";
 
 export default function AdminPanel({ t, lang, courses }: { t: Dict; lang: Locale; courses: CourseOption[] }) {
@@ -94,47 +95,63 @@ function Login({ t }: { t: Dict }) {
 }
 
 type PendingResource = Pick<Resource, "id" | "course_code" | "kind" | "title" | "file_path" | "submitted_by_name"> & { submitted_by_email: string | null };
+const isPrivate = (path: string) => bucketOf(path) === "submissions";
 
+/** The queue, each file with a link to open it. Files waiting for review are private, so their links work for eight hours only. */
 async function pendingResources() {
-  const result = await supabase.rpc("pending_resources");
-  // Keep the dashboard working during deployment until the contact privacy migration runs.
-  if (result.error?.code === "PGRST202") {
-    return supabase.from("resources").select("id,course_code,kind,title,file_path,submitted_by_name,submitted_by_email")
-      .eq("status", "pending").order("created_at");
+  const { data, error } = await supabase.rpc("pending_resources");
+  if (error) return null;
+  const rows = data as PendingResource[];
+  const paths = rows.map((r) => r.file_path).filter(isPrivate);
+  const signed = paths.length ? await supabase.storage.from("submissions").createSignedUrls(paths, 8 * 60 * 60) : { data: [] };
+  if (!signed.data) return null;
+  const links = new Map(signed.data.map((x) => [x.path, x.signedUrl]));
+  return rows.map((r) => ({ ...r, url: isPrivate(r.file_path) ? links.get(r.file_path) ?? null : fileUrl(r.file_path) }));
+}
+
+/** Save a decision. False when it was not saved, and then the file is still waiting. */
+async function decide(r: PendingResource, status: "approved" | "rejected", userId: string) {
+  let file_path = r.file_path;
+  // The public copy comes first, so a published row never points at a missing file.
+  if (status === "approved" && isPrivate(r.file_path)) {
+    file_path = newPath(`files/${r.course_code}`, r.file_path);
+    const { error } = await supabase.storage.from("submissions").copy(r.file_path, file_path, { destinationBucket: "resources" });
+    if (error) return false;
   }
-  return result;
+  const { error, status: code } = await supabase.from("resources")
+    .update({ status, file_path, reviewed_by: userId, reviewed_at: new Date().toISOString() })
+    .eq("id", r.id).eq("status", "pending").select("id").single();
+  if (error && !(file_path !== r.file_path && await savedAnyway(file_path, code))) return false;
+  // If this doesn't go through, the queue clears it another day (leftover_submissions).
+  if (status === "rejected" || file_path !== r.file_path) await supabase.storage.from(bucketOf(r.file_path)).remove([r.file_path]);
+  return true;
 }
 
 function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
-  const [items, setItems] = useState<PendingResource[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [items, setItems] = useState<Awaited<ReturnType<typeof pendingResources>>>(null);
+  const [failed, setFailed] = useState(false); // the list could not be loaded
+  const [undecided, setUndecided] = useState<string | null>(null); // the file whose decision was not saved
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
-  const load = useCallback(() => setVersion((v) => v + 1), []);
+  const load = () => setVersion((v) => v + 1);
   useEffect(() => {
     let active = true;
-    pendingResources().then(({ data, error }) => {
+    pendingResources().then((rows) => {
       if (!active) return;
-      if (error) setFailed(true);
-      else setItems(data ?? []);
+      setFailed(!rows);
+      if (rows) setItems(rows);
     });
     return () => { active = false; };
   }, [version]);
+  useEffect(() => {
+    supabase.rpc("leftover_submissions").then(({ data }) => { if (data?.length) void supabase.storage.from("submissions").remove(data); });
+  }, []);
 
   async function review(r: PendingResource, status: "approved" | "rejected") {
     setBusy(true);
-    setFailed(false);
-    const { data, error } = await supabase.from("resources")
-      .update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() })
-      .eq("id", r.id).eq("status", "pending").select("file_path").single();
-    if (error) setFailed(true);
-    else {
-      setItems((rows) => rows?.filter((row) => row.id !== r.id) ?? null);
-      if (status === "rejected") {
-        const removed = await supabase.storage.from("resources").remove([data.file_path]);
-        if (removed.error) setFailed(true);
-      }
-    }
+    setUndecided(null);
+    if (await decide(r, status, userId)) setItems((rows) => rows && rows.filter((row) => row.id !== r.id));
+    else setUndecided(r.id);
     setBusy(false);
     load();
   }
@@ -142,7 +159,7 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
   return (
     <section>
       <h2 className="text-xl">{t.pending}{items && items.length > 0 && ` (${items.length})`}</h2>
-      {failed && <p role="alert" className="mt-3 text-bad">{t.error}</p>}
+      {failed && <LoadFailed t={t} onRetry={load} className="mt-3" />}
       {!failed && !items?.length && <p className="mt-3 text-soft">{items ? t.noPending : t.loading}</p>}
       <ul className={items?.length ? "mt-4 divide-y divide-line border-y border-line" : ""}>
         {items?.map((r) => (
@@ -153,10 +170,11 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
                 <p className="font-medium leading-snug [overflow-wrap:anywhere]"><bdi>{r.title}</bdi></p>
                 <p className="text-sm text-soft">{t.kindLabels[r.kind]} {t.inCourse} <bdi lang="en">{r.course_code}</bdi></p>
                 {(r.submitted_by_name || r.submitted_by_email) && <p className="text-sm text-soft">{t.from}: <bdi>{[r.submitted_by_name, r.submitted_by_email].filter(Boolean).join(" ")}</bdi></p>}
+                {undecided === r.id && <p role="alert" className="text-sm font-medium text-bad">{t.reviewFailed}</p>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <a href={fileUrl(r.file_path)} target="_blank" rel="noreferrer" className="btn btn-line btn-small">{t.view}</a>
+              {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="btn btn-line btn-small">{t.view}</a>}
               <button disabled={busy} onClick={() => review(r, "approved")} className="btn btn-small bg-good text-white hover:bg-good/85">{t.approve}</button>
               <button disabled={busy} onClick={() => review(r, "rejected")} className="btn btn-small bg-bad-wash text-bad hover:bg-bad hover:text-white">{t.reject}</button>
             </div>
@@ -178,12 +196,12 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
     setState("sending");
     try {
       const { file, row } = readFields(new FormData(formEl));
-      const file_path = await uploadFile(`files/${row.course_code}`, file);
-      const { error } = await supabase.from("resources").insert({
-        ...row, file_path, status: "approved", uploaded_by: userId, submitted_by_name: name.trim() || null,
+      const file_path = await uploadFile(newPath(`files/${row.course_code}`, file.name), file);
+      const { error, status } = await supabase.from("resources").insert({
+        id: crypto.randomUUID(), ...row, file_path, status: "approved", uploaded_by: userId, submitted_by_name: name.trim() || null,
         reviewed_by: userId, reviewed_at: new Date().toISOString(),
       });
-      if (error) throw error;
+      if (error && !(await savedAnyway(file_path, status))) throw error;
       try { localStorage.setItem(UPLOADER, name.trim()); } catch { /* storage blocked: type it again next time */ }
       formEl.reset();
       setState("done");
@@ -203,7 +221,7 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
 }
 
 
-type QuizRow = { id: string; course_code: string; title: string; description: string | null; created_at: string; quiz_questions: { count: number }[] };
+type QuizRow = { id: string; course_code: string; title: string; description: string | null; created_at: string; quiz_questions: { id: string }[] };
 
 function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdit: (q: EditableQuiz) => void }) {
   const [rows, setRows] = useState<QuizRow[] | null>(null);
@@ -214,7 +232,7 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
 
   useEffect(() => {
     let active = true;
-    supabase.from("quizzes").select("id,course_code,title,description,created_at,quiz_questions(count)")
+    supabase.from("quizzes").select("id,course_code,title,description,created_at,quiz_questions(id)")
       .eq("status", "approved").order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (!active) return;
@@ -227,11 +245,11 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
   async function edit(q: QuizRow) {
     setBusy(q.id);
     setFailed(false);
-    const { data, error, count } = await supabase.from("quiz_questions").select("*", { count: "exact" }).eq("quiz_id", q.id).order("position");
+    const { data, error, count } = await supabase.rpc("quiz_answers", { p_quiz: q.id }, { count: "exact" });
     setBusy(null);
     // Saving replaces the question list, so never open a partial response for editing.
     if (error || !data.length || data.length !== count) { setFailed(true); return; }
-    const questions = (data as QuizQuestion[]).map((x) => {
+    const questions = (data as AnsweredQuestion[]).map((x) => {
       const options = [...x.options];
       while (options.length < 4) options.push("");
       return { id: x.id, question: x.question, options, correct: x.correct_index, explanation: x.explanation ?? "" };
@@ -242,6 +260,7 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
   async function remove(q: QuizRow) {
     if (!window.confirm(t.confirmDeleteQuiz.replace("{title}", q.title))) return;
     setBusy(q.id);
+    setFailed(false);
     const { error } = await supabase.from("quizzes").delete().eq("id", q.id).select("id").single();
     setBusy(null);
     if (error) { setFailed(true); return; }
@@ -269,7 +288,7 @@ function ManageQuizzes({ t, version, onEdit }: { t: Dict; version: number; onEdi
             <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
               <div className="min-w-0 flex-1 basis-64">
                 <p className="font-medium leading-snug [overflow-wrap:anywhere]"><bdi>{q.title}</bdi></p>
-                <p className="text-sm text-soft"><bdi lang="en">{q.course_code}</bdi>, {q.quiz_questions?.[0]?.count ?? 0} {t.aiQuestions}</p>
+                <p className="text-sm text-soft"><bdi lang="en">{q.course_code}</bdi>, {q.quiz_questions.length} {t.aiQuestions}</p>
               </div>
               <div className="flex gap-2">
                 <button disabled={busy === q.id} onClick={() => edit(q)} className="btn btn-line btn-small">{t.edit}</button>
@@ -290,25 +309,35 @@ type ReportRow = {
 
 /** Questions that students said have a mistake. */
 function Reports({ t, version, busy, onEdit }: { t: Dict; version: number; busy: string | null; onEdit: (quizId: string) => void }) {
-  const [rows, setRows] = useState<ReportRow[]>([]);
+  const [rows, setRows] = useState<ReportRow[] | null>(null);
+  const [failed, setFailed] = useState(false); // the list could not be loaded
+  const [unsaved, setUnsaved] = useState<string | null>(null); // the report that could not be marked as resolved
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
     supabase.from("question_reports").select("id,quiz_id,reason,note,quiz_questions(position,question),quizzes(title,course_code)")
       .is("resolved_at", null).order("created_at")
-      .then(({ data }) => { if (active) setRows((data as unknown as ReportRow[] | null) ?? []); });
+      .then(({ data, error }) => {
+        if (!active) return;
+        setFailed(Boolean(error));
+        if (!error) setRows(data as unknown as ReportRow[]);
+      });
     return () => { active = false; };
-  }, [version]);
+  }, [version, retry]);
 
   async function resolve(id: string) {
-    const { error } = await supabase.from("question_reports").update({ resolved_at: new Date().toISOString() }).eq("id", id);
-    if (!error) setRows((r) => r.filter((x) => x.id !== id));
+    setUnsaved(null);
+    const { error } = await supabase.from("question_reports").update({ resolved_at: new Date().toISOString() }).eq("id", id).select("id").single();
+    if (error) setUnsaved(id);
+    else setRows((r) => r && r.filter((x) => x.id !== id));
   }
 
   return (
     <div className="mb-12">
-      <h2 className="text-xl">{t.reports}{rows.length > 0 && ` (${rows.length})`}</h2>
-      {rows.length === 0 ? <p className="mt-3 text-soft">{t.noReports}</p> : (
+      <h2 className="text-xl">{t.reports}{rows && rows.length > 0 && ` (${rows.length})`}</h2>
+      {failed && <LoadFailed t={t} onRetry={() => setRetry((n) => n + 1)} className="mt-3" />}
+      {!rows?.length ? !failed && <p className="mt-3 text-soft">{rows ? t.noReports : t.loading}</p> : (
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
@@ -317,6 +346,7 @@ function Reports({ t, version, busy, onEdit }: { t: Dict; version: number; busy:
                 {r.quiz_questions && <p className="[overflow-wrap:anywhere]">{t.question} {r.quiz_questions.position + 1}: <bdi>{r.quiz_questions.question}</bdi></p>}
                 {r.note && <p className="mt-1 text-soft [overflow-wrap:anywhere]"><bdi>{r.note}</bdi></p>}
                 {r.quizzes && <p className="text-sm text-soft"><bdi lang="en">{r.quizzes.course_code}</bdi>, <bdi>{r.quizzes.title}</bdi></p>}
+                {unsaved === r.id && <p role="alert" className="text-sm font-medium text-bad">{t.reportNotSaved}</p>}
               </div>
               <div className="flex gap-2">
                 <button disabled={busy === r.quiz_id} onClick={() => onEdit(r.quiz_id)} className="btn btn-line btn-small">{t.editQuiz}</button>

@@ -7,6 +7,7 @@ import DownloadLink from "@/components/DownloadLink";
 import { FileBadge } from "@/components/FileBadge";
 import FileRow from "@/components/FileRow";
 import { DownloadIcon } from "@/components/icons";
+import LoadFailed from "@/components/LoadFailed";
 import PageHead, { PageHeadSkeleton } from "@/components/PageHead";
 import PageMotion from "@/components/PageMotion";
 import TrackUsage from "@/components/TrackUsage";
@@ -24,8 +25,9 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   if (!isLocale(lang)) notFound();
   const t: Dict = getDict(lang);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { data } = await supabase.from("resources")
+  const { data, error } = await supabase.from("resources")
     .select("id,course_code,kind,title,description,file_path,file_name,file_size,submitted_by_name,created_at").eq("id", id).maybeSingle();
+  if (error) return <LoadFailed t={t} desk className="page pb-10 pt-14 sm:pt-24" />;
   const f = data as PublicFile | null;
   if (!f) notFound();
   const course = getCourse(f.course_code);
@@ -68,8 +70,8 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
 
 /** The rest of the course's files, so finishing one leads to the next. */
 async function SameCourse({ file, lang, t }: { file: PublicFile; lang: Locale; t: Dict }) {
-  const others = (await getCourseContent(file.course_code)).files.filter((f) => f.id !== file.id).slice(0, 6);
-  if (others.length === 0) return <DeskEnd />;
+  const others = (await getCourseContent(file.course_code))?.files.filter((f) => f.id !== file.id).slice(0, 6);
+  if (!others?.length) return <DeskEnd />;
   return (
     <div className="sheet mt-12">
       <section aria-labelledby="same" className="page pb-16 pt-14 sm:pb-20">

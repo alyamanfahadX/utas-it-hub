@@ -5,8 +5,8 @@ import { familyOf } from "@/lib/family";
 import { countOf, type Locale } from "@/lib/i18n";
 
 /** A course as a swatch of its colour, for showing a whole pile in one line. */
-export function CourseSwatch({ counts, code }: { counts: Promise<ContentCounts>; code: string }) {
-  return <Swatch code={code} lit={Boolean(use(counts)[code])} />;
+export function CourseSwatch({ counts, code }: { counts: Promise<ContentCounts | null>; code: string }) {
+  return <Swatch code={code} lit={Boolean(use(counts)?.[code])} />;
 }
 export const Swatch = ({ code, lit = false }: { code: string; lit?: boolean }) => (
   <span data-fam={familyOf(code)} className={`h-7 flex-1 rounded-e-[4px] rounded-s-[1px] ${lit ? "bg-cover" : "bg-dim"}`} />
@@ -18,9 +18,9 @@ export const Swatch = ({ code, lit = false }: { code: string; lit?: boolean }) =
  * [data-ribbon] to light up its cover, so it must be positioned.
  */
 export default function CountBadge({ counts, code, lang, className = "-bottom-[7px] end-3 h-[2.375rem] w-[1.625rem] text-sm [--notch:7px] [--pad:0.5rem]" }: {
-  counts: Promise<ContentCounts>; code: string; lang: Locale; className?: string;
+  counts: Promise<ContentCounts | null>; code: string; lang: Locale; className?: string;
 }) {
-  const c = use(counts)[code];
+  const c = use(counts)?.[code];
   if (!c) return null;
   const detail = [c.files > 0 && countOf(lang, "file", c.files), c.quizzes > 0 && `${c.quizzes} Quiz`].filter(Boolean).join(lang === "ar" ? "، " : ", ");
   return (

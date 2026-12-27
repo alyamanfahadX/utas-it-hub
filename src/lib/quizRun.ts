@@ -8,7 +8,7 @@ export type Run = {
   mode: Mode;
   /** "mistakes" goes over questions the student got wrong, and never counts as a score. */
   scope: "quiz" | "mistakes";
-  /** Fingerprint of the questions, so a sitting saved before an edit is not resumed. */
+  /** Fingerprint of the questions (src/lib/quizSign.ts), so a sitting saved before an edit is not resumed. */
   sign: string;
   items: RunItem[];
   index: number;
@@ -17,15 +17,10 @@ export type Run = {
   limit: number | null;
 };
 export type Best = { score: number; total: number };
-export type Saved = { best?: Best; tries: number; mistakes: string[]; run?: Run };
+/** `most` is the highest number of right answers in one attempt: a short attempt can be the best score with fewer of them. */
+export type Saved = { best?: Best; most?: number; tries: number; mistakes: string[]; run?: Run };
 
 const SECONDS_PER_QUESTION = 60;
-
-export const signOf = (questions: QuizQuestion[]) => {
-  let h = 5381;
-  for (const c of questions.map((q) => [q.id, q.correct_index, ...q.options].join("\u0001")).join("\u0002")) h = (h * 33 + c.codePointAt(0)!) >>> 0;
-  return h.toString(36);
-};
 
 function shuffle<T>(list: T[]): T[] {
   const out = [...list];
@@ -35,11 +30,6 @@ function shuffle<T>(list: T[]): T[] {
   }
   return out;
 }
-
-/** "All of the above" or "Option B is wrong because..." only make sense in the written order. */
-const refersToOrder = (q: QuizQuestion) =>
-  /\b(above|below|both|neither|[A-F] (and|or|&) [A-F])\b|سبق|أعلاه|كلاهما|كليهما|جميع الخيارات/i.test(q.options.join("\n"))
-  || /\b(option|choice|answer)s? \(?[A-F]\b|الخيار|الإجابة [أ-د]\b/i.test(q.explanation ?? "");
 
 /** Practice follows the order of the file; an exam mixes the questions too. */
 export function makeRun(questions: QuizQuestion[], { mode, count = questions.length, scope = "quiz", sign }: {
@@ -52,7 +42,7 @@ export function makeRun(questions: QuizQuestion[], { mode, count = questions.len
     limit: mode === "exam" ? picks.length * SECONDS_PER_QUESTION : null,
     items: picks.map((q) => {
       const order = q.options.map((_, i) => i);
-      return { id: q.id, order: refersToOrder(q) ? order : shuffle(order), picked: null, checked: false, flagged: false };
+      return { id: q.id, order: q.fixed_order ? order : shuffle(order), picked: null, checked: false, flagged: false };
     }),
   };
 }
@@ -98,16 +88,27 @@ export function useSaved(quizId: string): Saved {
 
 export const isRight = (item: RunItem, q: QuizQuestion) => item.picked === q.correct_index;
 
+/** Take questions that are no longer in the quiz out of the saved sitting. Nothing comes back when none are left. */
+export function trimRun(quizId: string, questions: QuizQuestion[]) {
+  const ids = new Set(questions.map((q) => q.id));
+  updateSaved(quizId, (s) => (s.run ? { ...s, run: { ...s.run, items: s.run.items.filter((i) => ids.has(i.id)) } } : s));
+  return getSaved(quizId).run;
+}
+
 /** Close a sitting: keep the best score, and update the list of questions to go over again. */
-export function finishRun(quizId: string, run: Run, byId: Map<string, QuizQuestion>) {
+export function finishRun(quizId: string, run: Run, questions: QuizQuestion[]) {
+  const byId = new Map(questions.map((q) => [q.id, q]));
   const right = new Set(run.items.filter((i) => isRight(i, byId.get(i.id)!)).map((i) => i.id));
-  const before = getSaved(quizId).best;
+  const now = { score: right.size, total: run.items.length };
+  const isBest = run.scope === "quiz" && now.score > 0 && isBetter(now, getSaved(quizId).best);
   updateSaved(quizId, (s) => {
     const mistakes = [...new Set([...s.mistakes.filter((id) => byId.has(id)), ...run.items.map((i) => i.id)])].filter((id) => !right.has(id));
     if (run.scope === "mistakes") return { ...s, mistakes, run: undefined };
-    const now = { score: right.size, total: run.items.length };
-    return { ...s, mistakes, run: undefined, tries: s.tries + 1, best: isBetter(now, s.best) ? now : s.best };
+    return {
+      ...s, mistakes, run: undefined, tries: s.tries + 1,
+      best: isBetter(now, s.best) ? now : s.best, most: Math.max(s.most ?? s.best?.score ?? 0, now.score),
+    };
   });
-  return { score: right.size, before };
+  return { score: now.score, isBest };
 }
 const isBetter = (a: Best, b?: Best) => !b || a.score / a.total > b.score / b.total || (a.score / a.total === b.score / b.total && a.total > b.total);

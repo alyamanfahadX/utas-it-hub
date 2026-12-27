@@ -13,7 +13,7 @@ import { drawWires, type PlanNode } from "@/lib/planMap";
 const shape = { width: 1360, col: 360, gapX: 140, row: 84, gapY: 16 };
 
 /** A small cut of the course map around one course: what it needs, and what it opens. */
-export default function CourseLinks({ course, lang, t, counts }: { course: Course; lang: Locale; t: Dict; counts: Promise<ContentCounts> }) {
+export default function CourseLinks({ course, lang, t, counts }: { course: Course; lang: Locale; t: Dict; counts: Promise<ContentCounts | null> }) {
   const needs = prerequisiteCodes(course);
   const opens = unlockedBy(course.code).map((c) => c.code);
   const either = course.prerequisites.some((p) => p.includes(" or "));

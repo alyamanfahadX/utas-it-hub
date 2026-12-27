@@ -3,7 +3,7 @@ import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/mes
 import { createClient } from "@supabase/supabase-js";
 import { extractImages, extractText, getDocumentProxy } from "unpdf";
 import { officeText } from "@/lib/officeText";
-import { extOf, fileUrl } from "@/lib/supabase";
+import { bucketOf, extOf } from "@/lib/supabase";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabaseEnv";
 
 // Generating a quiz from a long file can take a minute or two.
@@ -79,10 +79,12 @@ export async function POST(request: Request) {
     return fail("bad_request", 400);
   }
 
-  const fileRes = await fetch(fileUrl(source.path));
-  if (tempPath) await db.storage.from("resources").remove([tempPath]).catch(() => undefined);
-  if (!fileRes.ok) return fail("download_failed", 502);
-  const bytes = new Uint8Array(await fileRes.arrayBuffer());
+  // Read as the team member, since a file waiting for review is private. A temporary file goes once all of it is here.
+  const bucket = db.storage.from(bucketOf(source.path));
+  const { data: file } = await bucket.download(source.path);
+  const bytes = file && new Uint8Array(await file.arrayBuffer());
+  if (tempPath) await bucket.remove([tempPath]);
+  if (!bytes) return fail("download_failed", 502);
   const ext = extOf(source.fileName.includes(".") ? source.fileName : source.path);
 
   const isImage = ["png", "jpg", "jpeg", "webp"].includes(ext);

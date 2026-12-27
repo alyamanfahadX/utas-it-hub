@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { Field, isGoodFile, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Field, isGoodFile, newPath, savedAnyway, TitleInput, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import { FileBadge } from "@/components/FileBadge";
 import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
+import LoadFailed from "@/components/LoadFailed";
 import { formatDate, formatSize, uploadedBy } from "@/lib/format";
 import type { Dict, Locale } from "@/lib/i18n";
 import { acceptAttr, acceptedTypes, extOf, fileUrl, kinds, supabase, type Resource, type ResourceKind } from "@/lib/supabase";
@@ -12,6 +13,7 @@ type Section = { code: string; label: string; kind: ResourceKind; files: Resourc
 /** Published files, grouped the way students see them: course, then slides / summaries / questions. */
 export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Locale; courses: CourseOption[] }) {
   const [rows, setRows] = useState<Resource[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -23,7 +25,11 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
     let active = true;
     supabase.from("resources").select("id,course_code,kind,title,description,file_path,file_size,file_name,mime_type,status,submitted_by_name,created_at,position").eq("status", "approved")
       .order("course_code").order("position", { ascending: true, nullsFirst: true }).order("created_at", { ascending: false })
-      .then(({ data }) => { if (active) setRows((data ?? []) as Resource[]); });
+      .then(({ data, error }) => {
+        if (!active) return;
+        setFailed(Boolean(error));
+        if (!error) setRows(data as Resource[]);
+      });
     return () => { active = false; };
   }, [version]);
 
@@ -43,15 +49,24 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
     return out.filter((s) => hit.has(s.code));
   }, [rows, names, filter]);
 
-  async function move(section: Section, index: number, step: -1 | 1) {
+  // Orders are saved one after another, and only the last one asked for in each section, so quick presses can't overtake each other.
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const wanted = useRef(new Map<string, string[]>());
+
+  function move(section: Section, index: number, step: -1 | 1) {
     const order = [...section.files];
     [order[index], order[index + step]] = [order[index + step], order[index]];
-    const before = rows;
     const pos = new Map(order.map((x, i) => [x.id, i + 1]));
     setRows((r) => r && sortRows(r.map((x) => pos.has(x.id) ? { ...x, position: pos.get(x.id)! } : x)));
     setNotice(null);
-    const { error } = await supabase.rpc("reorder_resources", { p_ids: order.map((x) => x.id) });
-    if (error) { setRows(before); setNotice({ ok: false, text: t.orderFailed }); }
+    const key = `${section.code} ${section.kind}`, ids = order.map((x) => x.id);
+    wanted.current.set(key, ids);
+    saving.current = saving.current.then(async () => {
+      if (wanted.current.get(key) !== ids) return;
+      const { error } = await supabase.rpc("reorder_resources", { p_ids: ids });
+      // Go back to the order students see, unless a newer one is about to be saved.
+      if (error && wanted.current.get(key) === ids) { setNotice({ ok: false, text: t.orderFailed }); setVersion((v) => v + 1); }
+    });
   }
 
   async function remove(r: Resource) {
@@ -76,7 +91,8 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
       </div>
       <p className="mt-2 max-w-2xl text-soft">{t.manageFilesHint}</p>
       {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-4 rounded-lg px-4 py-3 font-medium ${notice.ok ? "bg-good-wash text-good" : "bg-bad-wash text-bad"}`}>{notice.text}</p>}
-      {rows === null ? <p className="mt-4 text-soft">{t.loading}</p> : sections.length === 0 ? <p className="mt-4 text-soft">{rows.length ? t.noResults : t.noFiles}</p> : (
+      {failed && <LoadFailed t={t} onRetry={() => setVersion((v) => v + 1)} className="mt-4" />}
+      {rows === null ? !failed && <p className="mt-4 text-soft">{t.loading}</p> : sections.length === 0 ? <p className="mt-4 text-soft">{rows.length ? t.noResults : t.noFiles}</p> : (
         <div className="mt-6 space-y-8">
           {sections.map((s) => {
             const first = s.code !== lastCode;
@@ -150,16 +166,13 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
       // A file moved to another section goes to the top of it, like a new upload.
       if (course_code !== file.course_code || kind !== file.kind) patch.position = null;
       if (upload?.name) {
-        patch.file_path = await uploadFile(`files/${course_code}`, upload);
+        patch.file_path = await uploadFile(newPath(`files/${course_code}`, upload.name), upload);
         patch.file_size = upload.size;
         patch.mime_type = acceptedTypes[extOf(upload.name)];
         patch.file_name = upload.name.slice(0, 200);
       }
-      const { error } = await supabase.from("resources").update(patch).eq("id", file.id).eq("file_path", file.file_path).select("id").single();
-      if (error) {
-        if (patch.file_path) await supabase.storage.from("resources").remove([patch.file_path]);
-        throw error;
-      }
+      const { error, status } = await supabase.from("resources").update(patch).eq("id", file.id).eq("file_path", file.file_path).select("id").single();
+      if (error && !(patch.file_path && await savedAnyway(patch.file_path, status))) throw error;
       if (patch.file_path) await supabase.storage.from("resources").remove([file.file_path]);
       onSaved();
     } catch {

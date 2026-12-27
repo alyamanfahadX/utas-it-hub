@@ -7,7 +7,7 @@ import type { Dict, Locale } from "@/lib/i18n";
 
 /** One major's courses in one year, laid out on the desk: a block of notebooks per semester. */
 export default function SemesterTiles({ lang, t, semesters, counts }: {
-  lang: Locale; t: Dict; semesters: [number | null, Course[]][]; counts: Promise<ContentCounts>;
+  lang: Locale; t: Dict; semesters: [number | null, Course[]][]; counts: Promise<ContentCounts | null>;
 }) {
   return (
     <div className={`grid gap-x-14 gap-y-12 ${semesters.length > 1 ? "lg:grid-cols-2" : ""}`}>

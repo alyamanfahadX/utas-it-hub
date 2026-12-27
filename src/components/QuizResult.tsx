@@ -6,10 +6,10 @@ import BlockNumber from "@/components/BlockNumber";
 import DoneBook from "@/components/DoneBook";
 import QuizQuestion from "@/components/QuizQuestion";
 import type { Dict } from "@/lib/i18n";
-import { clock, isRight, type Best, type Run } from "@/lib/quizRun";
+import { clock, isRight, type Run } from "@/lib/quizRun";
 import type { QuizQuestion as Q } from "@/lib/supabase";
 
-export type Result = { run: Run; score: number; before?: Best; timeUp: boolean };
+export type Result = { run: Run; score: number; isBest: boolean; timeUp: boolean };
 
 /** How many answers have been marked so far: the sheet is gone through one bubble at a time, in under a second. */
 function useMarking(total: number) {
@@ -25,7 +25,7 @@ function useMarking(total: number) {
 export default function QuizResult({ result, byId, t, backHref, onMistakes, onRestart }: {
   result: Result; byId: Map<string, Q>; t: Dict; backHref: string; onMistakes: (ids: string[]) => void; onRestart: () => void;
 }) {
-  const { run, score, before, timeUp } = result;
+  const { run, score, isBest, timeUp } = result;
   const total = run.items.length;
   const right = run.items.map((i) => isRight(i, byId.get(i.id)!));
   const missed = run.items.filter((_, i) => !right[i]).map((i) => i.id);
@@ -36,7 +36,6 @@ export default function QuizResult({ result, byId, t, backHref, onMistakes, onRe
 
   const pct = Math.round((score / total) * 100);
   const mistakesRun = run.scope === "mistakes";
-  const isBest = !mistakesRun && before !== undefined && score / total > before.score / before.total;
 
   // The question may be filtered out of the list, so bring it back before going to it.
   const show = (n: number) => {

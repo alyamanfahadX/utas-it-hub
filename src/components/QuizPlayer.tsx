@@ -4,7 +4,9 @@ import QuizQuestion from "@/components/QuizQuestion";
 import QuizResult, { type Result } from "@/components/QuizResult";
 import QuizStart from "@/components/QuizStart";
 import { countOf, type Dict, type Locale } from "@/lib/i18n";
-import { clock, finishRun, getSaved, isRight, makeRun, signOf, updateSaved, useSaved, type Run, type RunItem } from "@/lib/quizRun";
+import { loadAnswers } from "@/lib/quizAnswers";
+import { clock, finishRun, getSaved, isRight, makeRun, trimRun, updateSaved, useSaved, type Mode, type Run, type RunItem } from "@/lib/quizRun";
+import { signOf } from "@/lib/quizSign";
 import type { QuizQuestion as Q } from "@/lib/supabase";
 import { trackUsage } from "@/lib/usage";
 
@@ -13,21 +15,38 @@ export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
   quizId: string; questions: Q[]; lang: Locale; t: Dict; backHref: string;
 }) {
   const sign = useMemo(() => signOf(questions), [questions]);
-  const byId = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
+  // The same questions with their answers. Empty until those are due: at the start of a practice, or when an exam is handed in.
+  const [answered, setAnswered] = useState<Q[] | null>(null);
+  const byId = useMemo(() => new Map([...questions, ...(answered ?? [])].map((q) => [q.id, q])), [questions, answered]);
   const stored = useSaved(quizId);
   const run = stored.run?.sign === sign ? stored.run : undefined;
   const [playing, setPlaying] = useState(false);
   const [attempt, setAttempt] = useState(0); // starting over is a new sitting, so its clock starts over too
   const [result, setResult] = useState<Result | null>(null);
+  const [handedIn, setHandedIn] = useState<{ timeUp: boolean } | null>(null); // an exam waiting for its answers
+  const [request, setRequest] = useState<"idle" | "loading" | "failed">("idle");
+  const latest = useRef(0); // leaving, or asking again, drops the request before it
   const box = useRef<HTMLDivElement>(null);
   // Next.js keeps a page you leave, only hidden. Coming back starts from the first screen, which offers to pick up where you stopped.
-  useLayoutEffect(() => () => { setPlaying(false); setResult(null); }, []);
+  useLayoutEffect(() => () => { latest.current += 1; setPlaying(false); setResult(null); setHandedIn(null); setRequest("idle"); }, []);
   // Each new step starts from the top. On small screens that is the top of the paper, past the quiz's title.
   const toTop = () => window.scrollTo({ top: window.innerWidth < 1024 && box.current ? box.current.getBoundingClientRect().top + window.scrollY - 20 : 0, behavior: "instant" });
 
   if (questions.length === 0) return <p className="rounded-xl bg-wash p-8 text-soft">{t.noQuizzes}</p>;
 
+  const withAnswers = async (then: (all: Q[]) => void) => {
+    latest.current += 1;
+    const mine = latest.current;
+    setRequest("loading");
+    const all = await loadAnswers(quizId, questions);
+    if (latest.current !== mine) return;
+    setRequest(all ? "idle" : "failed");
+    if (all) { setAnswered(all); then(all); }
+  };
+  const practise = (then: (all: Q[]) => void) => { if (answered) then(answered); else void withAnswers(then); };
+
   const begin = (next: Run) => {
+    if (next.mode === "exam") { latest.current += 1; setAnswered(null); setRequest("idle"); }
     if (next.scope === "quiz") trackUsage("quiz_start", quizId);
     updateSaved(quizId, (s) => ({ ...s, run: next }));
     setResult(null);
@@ -35,28 +54,57 @@ export default function QuizPlayer({ quizId, questions, lang, t, backHref }: {
     setPlaying(true);
     toTop();
   };
-  const beginMistakes = (ids: string[]) => begin(makeRun(questions.filter((q) => ids.includes(q.id)), { mode: "practice", scope: "mistakes", sign }));
+  const start = (mode: Mode, count: number) => {
+    if (mode === "exam") begin(makeRun(questions, { mode, count, sign }));
+    else practise((all) => begin(makeRun(all, { mode, count, sign })));
+  };
+  const beginMistakes = (ids: string[]) => practise((all) => begin(makeRun(all.filter((q) => ids.includes(q.id)), { mode: "practice", scope: "mistakes", sign })));
   // The same kind of attempt from scratch: mistakes stay the same questions, a shorter set is drawn again.
-  const restart = (old: Run) => begin(old.scope === "mistakes"
-    ? makeRun(questions.filter((q) => old.items.some((i) => i.id === q.id)), { mode: old.mode, scope: "mistakes", sign })
-    : makeRun(questions, { mode: old.mode, count: old.items.length, sign }));
+  const restart = (old: Run) => { if (old.scope === "mistakes") beginMistakes(old.items.map((i) => i.id)); else start(old.mode, old.items.length); };
+  const resume = (saved: Run) => {
+    const go = () => { setPlaying(true); toTop(); };
+    if (saved.mode === "exam") { setAnswered(null); go(); }
+    else practise((all) => { if (trimRun(quizId, all)) go(); });
+  };
   const leave = () => { setPlaying(false); toTop(); };
-  const finish = (timeUp: boolean) => {
-    const last = getSaved(quizId).run;
-    if (!last) return;
-    if (last.scope === "quiz") trackUsage("quiz_finish", quizId);
-    setResult({ run: last, timeUp, ...finishRun(quizId, last, byId) });
+  const mark = (all: Q[], timeUp: boolean) => {
+    const last = trimRun(quizId, all);
+    setHandedIn(null);
     setPlaying(false);
     toTop();
+    if (!last) return;
+    if (last.scope === "quiz") trackUsage("quiz_finish", quizId);
+    setResult({ run: last, timeUp, ...finishRun(quizId, last, all) });
+  };
+  // The attempt stays saved until its answers arrive, so a lost connection loses nothing.
+  const finish = (timeUp: boolean) => {
+    if (run?.mode === "practice" && answered) { mark(answered, timeUp); return; }
+    setHandedIn({ timeUp });
+    void withAnswers((all) => mark(all, timeUp));
   };
 
   const mistakes = stored.mistakes.filter((id) => byId.has(id));
   return (
     <div ref={box}>
       {result ? <QuizResult result={result} byId={byId} t={t} backHref={backHref} onMistakes={beginMistakes} onRestart={() => { setResult(null); toTop(); }} />
-        : playing && run ? <Sitting key={attempt} quizId={quizId} run={run} byId={byId} lang={lang} t={t} onFinish={finish} onRestart={() => restart(run)} onLeave={leave} />
-        : <QuizStart total={questions.length} lang={lang} t={t} saved={{ ...stored, run }} mistakes={mistakes.length}
-            onStart={(mode, count) => begin(makeRun(questions, { mode, count, sign }))} onResume={() => { setPlaying(true); toTop(); }} onRestart={() => { if (run) restart(run); }} onMistakes={() => beginMistakes(mistakes)} />}
+        : playing && run && handedIn ? <HandedIn t={t} failed={request === "failed"} onRetry={() => finish(handedIn.timeUp)} onBack={handedIn.timeUp ? undefined : () => { setHandedIn(null); setRequest("idle"); }} />
+        : playing && run && (run.mode === "exam" || answered) ? <Sitting key={attempt} quizId={quizId} run={run} byId={byId} lang={lang} t={t} onFinish={finish} onRestart={() => restart(run)} onLeave={leave} />
+        : <QuizStart total={questions.length} lang={lang} t={t} saved={{ ...stored, run }} mistakes={mistakes.length} request={request}
+            onStart={start} onResume={() => { if (run) resume(run); }} onRestart={() => { if (run) restart(run); }} onMistakes={() => beginMistakes(mistakes)} />}
+    </div>
+  );
+}
+
+/** Between handing in an exam and its result. */
+function HandedIn({ t, failed, onRetry, onBack }: { t: Dict; failed: boolean; onRetry: () => void; onBack?: () => void }) {
+  if (!failed) return <p role="status" className="rounded-xl bg-wash p-8 font-medium">{t.marking}</p>;
+  return (
+    <div role="alert" className="rounded-xl border-2 border-ink p-5 sm:p-8">
+      <p className="font-medium">{t.markingFailed}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={onRetry} className="btn btn-solid">{t.tryAgain}</button>
+        {onBack && <button type="button" onClick={onBack} className="btn btn-line">{t.resume}</button>}
+      </div>
     </div>
   );
 }
