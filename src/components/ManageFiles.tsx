@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Field, uploadFile, type CourseOption } from "@/components/ContributeForm";
 import { FileBadge } from "@/components/FileBadge";
 import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
-import { formatDate, formatSize } from "@/lib/format";
+import { formatDate, formatSize, uploadedBy } from "@/lib/format";
 import type { Dict, Locale } from "@/lib/i18n";
 import { acceptAttr, acceptedTypes, extOf, fileUrl, kinds, MAX_FILE_BYTES, supabase, type Resource, type ResourceKind } from "@/lib/supabase";
 
@@ -99,7 +99,7 @@ export default function ManageFiles({ t, lang, courses }: { t: Dict; lang: Local
                           <FileBadge path={r.file_path} />
                           <div className="min-w-0">
                             <p className="font-medium leading-snug [overflow-wrap:anywhere]"><bdi>{r.title}</bdi></p>
-                            <p className="text-sm text-soft [overflow-wrap:anywhere]">{[r.file_name && <bdi key="n" dir="ltr">{r.file_name}</bdi>, formatSize(r.file_size, lang), formatDate(r.created_at, lang)].filter(Boolean).map((x, k) => <span key={k}>{k > 0 && t.listJoin}{x}</span>)}</p>
+                            <p className="text-sm text-soft [overflow-wrap:anywhere]">{[r.file_name && <bdi key="n" dir="ltr">{r.file_name}</bdi>, formatSize(r.file_size, lang), formatDate(r.created_at, lang), uploadedBy(r.submitted_by_name, t)].filter(Boolean).map((x, k) => <span key={k}>{k > 0 && t.listJoin}{x}</span>)}</p>
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -146,6 +146,7 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
         course_code, kind,
         title: String(f.get("title")).trim(),
         description: String(f.get("description") ?? "").trim() || null,
+        submitted_by_name: String(f.get("name") ?? "").trim() || null,
       };
       // A file moved to another section goes to the top of it, like a new upload.
       if (course_code !== file.course_code || kind !== file.kind) patch.position = null;
@@ -183,6 +184,7 @@ function EditFile({ t, courses, file, onCancel, onSaved }: { t: Dict; courses: C
       </div>
       <Field label={t.title}><input name="title" required minLength={2} maxLength={200} defaultValue={file.title} dir="auto" className="field" /></Field>
       <Field label={t.description}><textarea name="description" maxLength={1000} rows={2} defaultValue={file.description ?? ""} dir="auto" className="field" /></Field>
+      <Field label={t.uploaderName}><input name="name" maxLength={100} defaultValue={file.submitted_by_name ?? ""} dir="auto" className="field" /></Field>
       <Field label={t.replaceFile}>
         <input name="file" type="file" accept={acceptAttr} aria-describedby={`replace-${file.id}`} className="field py-2.5 file:me-3 file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-white" />
         <span id={`replace-${file.id}`} className="mt-1 block text-sm text-soft">{t.replaceFileHint}</span>

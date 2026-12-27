@@ -136,8 +136,11 @@ function PendingQueue({ t, userId }: { t: Dict; userId: string }) {
   );
 }
 
+const UPLOADER = "utas-it-hub:uploader"; // the name last used on this device, so it is typed once
+
 function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; userId: string }) {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error" | "badFile">("idle");
+  const [name, setName] = useState(() => { try { return localStorage.getItem(UPLOADER) ?? ""; } catch { return ""; } });
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
@@ -146,10 +149,11 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
       const { file, row } = readFields(new FormData(formEl));
       const file_path = await uploadFile(`files/${row.course_code}`, file);
       const { error } = await supabase.from("resources").insert({
-        ...row, file_path, status: "approved", uploaded_by: userId,
+        ...row, file_path, status: "approved", uploaded_by: userId, submitted_by_name: name.trim() || null,
         reviewed_by: userId, reviewed_at: new Date().toISOString(),
       });
       if (error) throw error;
+      try { localStorage.setItem(UPLOADER, name.trim()); } catch { /* storage blocked: type it again next time */ }
       formEl.reset();
       setState("done");
     } catch (err) {
@@ -159,6 +163,7 @@ function TeamUpload({ t, courses, userId }: { t: Dict; courses: CourseOption[]; 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-6">
       <ResourceFields t={t} courses={courses} />
+      <Field label={t.uploaderName}><input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} dir="auto" className="field" /></Field>
       {state === "done" && <p role="status" className="rounded-lg bg-good-wash px-4 py-3 font-medium text-good">{t.uploaded}</p>}
       {(state === "error" || state === "badFile") && <p role="alert" className="rounded-lg bg-bad-wash px-4 py-3 font-medium text-bad">{state === "badFile" ? t.badFile : t.error}</p>}
       <button disabled={state === "sending"} className="btn btn-solid min-w-48">{state === "sending" ? t.sending : t.upload}</button>

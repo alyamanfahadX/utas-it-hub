@@ -12,7 +12,7 @@ import PageMotion from "@/components/PageMotion";
 import TrackUsage from "@/components/TrackUsage";
 import { getCourse } from "@/lib/catalog";
 import { getCourseContent, type PublicFile } from "@/lib/content";
-import { formatDate, formatSize } from "@/lib/format";
+import { formatDate, formatSize, uploadedBy } from "@/lib/format";
 import { getDict, isLocale, type Dict, type Locale } from "@/lib/i18n";
 import { fileFamily, fileUrl, officeViewer, supabase } from "@/lib/supabase";
 
@@ -25,7 +25,7 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
   const t: Dict = getDict(lang);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { data } = await supabase.from("resources")
-    .select("id,course_code,kind,title,description,file_path,file_name,file_size,created_at").eq("id", id).maybeSingle();
+    .select("id,course_code,kind,title,description,file_path,file_name,file_size,submitted_by_name,created_at").eq("id", id).maybeSingle();
   const f = data as PublicFile | null;
   if (!f) notFound();
   const course = getCourse(f.course_code);
@@ -40,8 +40,8 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
       <PageHead back={{ href: `/${lang}/course/${f.course_code}`, label: <bdi lang="en">{course?.en ?? f.course_code}</bdi> }}
         title={<bdi>{f.title}</bdi>} action={family === "other" ? undefined : download}>
         {f.description && <p className="mb-1 text-white"><bdi>{f.description}</bdi></p>}
-        <p className="text-sm">
-          {[t.kindLabels[f.kind], formatDate(f.created_at, lang), formatSize(f.file_size, lang)].filter(Boolean)
+        <p className="text-sm [overflow-wrap:anywhere]">
+          {[t.kindLabels[f.kind], formatDate(f.created_at, lang), formatSize(f.file_size, lang), uploadedBy(f.submitted_by_name, t)].filter(Boolean)
             .map((part, i) => <span key={part}>{i > 0 && t.listJoin}<bdi>{part}</bdi></span>)}
         </p>
       </PageHead>

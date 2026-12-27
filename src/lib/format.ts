@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n";
+import type { Dict, Locale } from "@/lib/i18n";
 
 // Arabic UI uses Latin digits everywhere, to match course codes and years.
 const tag = (lang: Locale) => (lang === "ar" ? "ar-u-nu-latn" : "en");
@@ -20,6 +20,9 @@ export function formatSize(bytes: number | null, lang: Locale) {
   const [value, unit] = mb >= 0.95 ? [mb, "megabyte"] : [bytes / 1024, "kilobyte"];
   return new Intl.NumberFormat(tag(lang), { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
 }
+
+/** "by Alyaman Al-Abri", or null for a file without a name. The marks keep a name in the other script in order, and it stays on one line. */
+export const uploadedBy = (name: string | null, t: Dict) => (name ? t.uploadedBy.replace("{name}", () => `\u2068${name}\u2069`).replaceAll(" ", "\u00a0") : null);
 
 /** Keep a trailing numeral ("Project II") on the same line as the word before it. */
 export const tidyName = (name: string) => name.replace(/ (I{1,3}|\(\w+\))$/, "\u00a0$1");
