@@ -25,8 +25,8 @@ export async function getContentCounts(): Promise<ContentCounts> {
 }
 
 const quizFields = "id,course_code,title,description,created_at,quiz_questions(count)";
-const fileFields = "id,course_code,kind,title,description,file_path,file_name,file_size,created_at";
-export type PublicFile = Pick<Resource, "id" | "course_code" | "kind" | "title" | "description" | "file_path" | "file_name" | "file_size" | "created_at">;
+const fileFields = "id,course_code,kind,title,description,file_path,file_name,file_size,submitted_by_name,created_at";
+export type PublicFile = Pick<Resource, "id" | "course_code" | "kind" | "title" | "description" | "file_path" | "file_name" | "file_size" | "submitted_by_name" | "created_at">;
 export type PublicQuiz = Pick<QuizWithCount, "id" | "course_code" | "title" | "description" | "created_at" | "quiz_questions">;
 
 export async function getCourseContent(code: string) {
