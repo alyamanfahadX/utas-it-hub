@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied by the build (scripts/pdfjs.mjs)
+    "public/pdfjs/**",
     // Claude Code skills (design guidance, not app code)
     ".claude/**",
   ]),
