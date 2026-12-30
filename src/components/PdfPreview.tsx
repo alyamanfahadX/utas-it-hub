@@ -2,6 +2,7 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Dict } from "@/lib/i18n";
+import { loadPdf } from "@/lib/pdfBytes";
 
 const FILES = process.env.PDFJS_FILES;
 const MIN_WIDTH = 1600; // pixels across a drawn page, so small print stays sharp when a phone zooms in
@@ -17,54 +18,70 @@ function hasViewer() {
 }
 const never = () => () => {};
 
-/** A PDF inside the page: in the browser's own viewer where it has one, and drawn by us everywhere else. */
-export default function PdfPreview({ url, title, t }: { url: string; title: string; t: Dict }) {
-  // Not known on the server, and an <iframe> sent from there would start the download before we could stop it.
-  const viewer = useSyncExternalStore(never, hasViewer, () => null);
+type Shown = { url: string; title: string; t: Dict; onFail: () => void };
+
+/** A PDF inside the page: in the browser's own viewer where it has one, and drawn by us everywhere else. `url` comes from viewUrl(). */
+export default function PdfPreview({ url, title, t }: Omit<Shown, "onFail">) {
+  const viewer = useSyncExternalStore(never, hasViewer, () => null); // not known on the server
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
+  if (failed) return (
+    <div role="alert" className="flex flex-col items-start gap-5 rounded-lg bg-white p-7 text-ink sm:p-10">
+      <p>{t.previewFailed}</p>
+      <button type="button" className="btn btn-line" onClick={() => setFailed(false)}>{t.tryAgain}</button>
+    </div>
+  );
   if (viewer === null) return <Loading t={t} />;
-  if (viewer) return <iframe src={url} title={title} className="h-[86dvh] w-full rounded-lg bg-white" />;
-  return <Pages url={url} title={title} t={t} />;
+  const Show = viewer ? Embedded : Pages;
+  return <Show url={url} title={title} t={t} onFail={fail} />;
 }
 
 const Loading = ({ t }: { t: Dict }) => (
   <div className="flex h-[86dvh] items-center justify-center rounded-lg bg-ink-2 text-haze"><p role="status">{t.loading}</p></div>
 );
 
-function Pages({ url, title, t }: { url: string; title: string; t: Dict }) {
+/** The browser's own viewer. It gets the file from the page's memory, where a download manager can't take it. */
+function Embedded({ url, title, t, onFail }: Shown) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    const stop = new AbortController();
+    let made: string | undefined;
+    loadPdf(url, stop.signal).then((data) => {
+      if (stop.signal.aborted) return;
+      made = URL.createObjectURL(new Blob([data], { type: "application/pdf" }));
+      setSrc(made);
+    }).catch(() => { if (!stop.signal.aborted) onFail(); });
+    return () => { stop.abort(); setSrc(null); if (made) URL.revokeObjectURL(made); };
+  }, [url, onFail]);
+  return src ? <iframe src={src} title={title} className="h-[86dvh] w-full rounded-lg bg-white" /> : <Loading t={t} />;
+}
+
+function Pages({ url, title, t, onFail }: Shown) {
   const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; ratio: number } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const fail = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
+    const stop = new AbortController();
     let task: PDFDocumentLoadingTask | undefined;
-    let gone = false;
     (async () => {
-      const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      if (gone) return;
+      const [{ getDocument, GlobalWorkerOptions }, data] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), loadPdf(url, stop.signal)]);
+      if (stop.signal.aborted) return;
       GlobalWorkerOptions.workerSrc = `${FILES}/pdf.worker.min.mjs`;
-      task = getDocument({ url, wasmUrl: `${FILES}/wasm/`, cMapUrl: `${FILES}/cmaps/`, standardFontDataUrl: `${FILES}/standard_fonts/`, iccUrl: `${FILES}/iccs/` });
+      task = getDocument({ data, wasmUrl: `${FILES}/wasm/`, cMapUrl: `${FILES}/cmaps/`, standardFontDataUrl: `${FILES}/standard_fonts/`, iccUrl: `${FILES}/iccs/` });
       const doc = await task.promise;
       const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 });
-      if (!gone) setPdf({ doc, ratio: width / height });
-    })().catch(() => { if (!gone) setFailed(true); });
+      if (!stop.signal.aborted) setPdf({ doc, ratio: width / height });
+    })().catch(() => { if (!stop.signal.aborted) onFail(); });
     // Next.js may keep this page hidden after the visitor leaves it, so the closed document must not be there when they return.
-    return () => { gone = true; setPdf(null); void task?.destroy(); };
-  }, [url, attempt]);
+    return () => { stop.abort(); setPdf(null); void task?.destroy(); };
+  }, [url, onFail]);
 
-  if (failed) return (
-    <div role="alert" className="flex flex-col items-start gap-5 rounded-lg bg-white p-7 text-ink sm:p-10">
-      <p>{t.previewFailed}</p>
-      <button type="button" className="btn btn-line" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t.tryAgain}</button>
-    </div>
-  );
   if (!pdf) return <Loading t={t} />;
   const total = pdf.doc.numPages;
   return (
     <div className="mx-auto grid max-w-4xl gap-4">
       {Array.from({ length: total }, (_, i) => (
         <div key={i}>
-          <Page doc={pdf.doc} number={i + 1} guess={pdf.ratio} label={`${title} (${i + 1}/${total})`} onFail={fail} />
+          <Page doc={pdf.doc} number={i + 1} guess={pdf.ratio} label={`${title} (${i + 1}/${total})`} onFail={onFail} />
           <p dir="ltr" aria-hidden className="mt-1.5 text-center text-xs text-mist">{i + 1} / {total}</p>
         </div>
       ))}
