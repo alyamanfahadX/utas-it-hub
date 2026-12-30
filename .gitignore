@@ -40,6 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# PDF.js files, copied by the build (scripts/pdfjs.mjs)
+/public/pdfjs/
+
 # Thmanyah font: only the encrypted copy in assets/ may be committed
 /public/type/
 *.woff2

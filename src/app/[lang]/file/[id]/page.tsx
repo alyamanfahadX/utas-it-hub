@@ -10,6 +10,7 @@ import { DownloadIcon } from "@/components/icons";
 import LoadFailed from "@/components/LoadFailed";
 import PageHead, { PageHeadSkeleton } from "@/components/PageHead";
 import PageMotion from "@/components/PageMotion";
+import PdfPreview from "@/components/PdfPreview";
 import TrackUsage from "@/components/TrackUsage";
 import { getCourse } from "@/lib/catalog";
 import { getCourseContent, type PublicFile } from "@/lib/content";
@@ -48,9 +49,8 @@ async function Viewer({ params }: { params: Promise<{ lang: string; id: string }
         </p>
       </PageHead>
       <div className="page">
-        {(family === "pdf" || family === "office") && (
-          <iframe src={family === "pdf" ? url : officeViewer(url)} title={f.title} className="h-[86dvh] w-full rounded-lg bg-white" />
-        )}
+        {family === "pdf" && <PdfPreview url={url} title={f.title} t={t} />}
+        {family === "office" && <iframe src={officeViewer(url)} title={f.title} className="h-[86dvh] w-full rounded-lg bg-white" />}
         {family === "image" && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={f.title} className="mx-auto max-h-[86dvh] w-auto rounded-lg bg-white" />
